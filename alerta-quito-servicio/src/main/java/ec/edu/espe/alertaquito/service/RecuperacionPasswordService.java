@@ -31,7 +31,7 @@ import java.util.Optional;
  *   <li>Sirve una sola vez y vence a los {@value #MINUTOS_VALIDEZ} minutos; pedir otro anula los anteriores.</li>
  *   <li>La respuesta de "solicitar" es siempre la misma exista o no la cuenta (no revela quien tiene cuenta).</li>
  *   <li>Maximo {@value #MAX_SOLICITUDES_POR_HORA} solicitudes por cuenta por hora (evita llenar buzones ajenos).</li>
- *   <li>Restablecer tambien desbloquea la cuenta: demuestra que la persona controla su correo.</li>
+ *   <li>Restablecer tambien desbloquea la cuenta y la da por verificada: demuestra que la persona controla su correo.</li>
  * </ul>
  */
 @Service
@@ -112,6 +112,8 @@ public class RecuperacionPasswordService {
         u.setDebeCambiarPassword(false);
         u.setIntentosFallidos((short) 0);
         u.setBloqueado(false);
+        // Recibir y usar el enlace demuestra que la persona controla su correo: la cuenta queda verificada.
+        u.setCorreoVerificado(true);
         usuarios.save(u);
         enlaces.anularPendientes(u.getIdUsuario());
     }

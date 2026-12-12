@@ -83,6 +83,11 @@ class FlujoReportesIT {
         r.add("spring.seguridad-datasource.username", SEGURIDAD::getUsername);
         r.add("spring.seguridad-datasource.password", SEGURIDAD::getPassword);
         r.add("app.almacenamiento.directorio", () -> EVIDENCIAS.toString());
+        // Estas pruebas hacen decenas de inicios de sesion seguidos desde la misma IP: el limite de solicitudes se
+        // sube a un valor inalcanzable. El limite en si se prueba aparte (LimiteSolicitudesFilterTest).
+        r.add("app.limites.general-por-minuto", () -> "1000000");
+        r.add("app.limites.cuentas-por-minuto", () -> "1000000");
+        r.add("app.limites.reportes-por-hora", () -> "1000000");
     }
 
     /** El correo se simula: asi la prueba puede leer el enlace de restablecimiento que se habria enviado. */
@@ -906,8 +911,14 @@ class FlujoReportesIT {
         long id = reporteNuevo(ciudadano(), "Semáforo dañado");
         String epmmop = token("func.epmmop", "Func123*");
 
-        cambiarEstado(epmmop, id, "RECHAZADO", false).andExpect(status().isBadRequest())
+        // sin comentario (el ayudante cambiarEstado siempre manda uno, por eso se arma aparte)
+        mvc.perform(multipart("/api/reportes/" + id + "/estado").param("estado", "RECHAZADO")
+                        .header("Authorization", "Bearer " + epmmop))
+                .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("motivo")));
+        // con motivo si se puede
+        cambiarEstado(epmmop, id, "RECHAZADO", false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reporte.estado").value("RECHAZADO"));
     }
 
     @Test
@@ -936,8 +947,14 @@ class FlujoReportesIT {
                 .andExpect(jsonPath("$[?(@.id==" + id + ")].sinRespuesta").value(false));
 
         // se envejece el reporte 2 horas directamente en la base
+        // el disparador de la base impide cambiar fecha_creacion (protege el registro): se apaga solo un instante
         try (var c = negocio.getConnection(); var st = c.createStatement()) {
-            st.executeUpdate("update reporte set fecha_creacion = now() - interval '2 hours' where id_reporte = " + id);
+            st.execute("alter table reporte disable trigger trg_reporte_antes_actualizar");
+            try {
+                st.executeUpdate("update reporte set fecha_creacion = now() - interval '2 hours' where id_reporte = " + id);
+            } finally {
+                st.execute("alter table reporte enable trigger trg_reporte_antes_actualizar");
+            }
         }
         mvc.perform(get("/api/reportes/mios").header("Authorization", "Bearer " + tk))
                 .andExpect(jsonPath("$[?(@.id==" + id + ")].sinRespuesta").value(true));
