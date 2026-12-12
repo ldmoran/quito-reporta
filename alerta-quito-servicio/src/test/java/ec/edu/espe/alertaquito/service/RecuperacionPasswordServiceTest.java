@@ -121,6 +121,18 @@ class RecuperacionPasswordServiceTest {
     }
 
     @Test
+    void restablecerTambienDaPorVerificadaLaCuentaPorqueDemuestraControlDelCorreo() {
+        UsuarioSeguridad u = usuario("A");
+        u.setCorreoVerificado(false);
+        when(enlaces.findByTokenHash(RecuperacionPasswordService.hash("tok"))).thenReturn(Optional.of(enlaceVigente(u, "tok")));
+        when(encoder.encode("Nueva.Clave2026")).thenReturn("hash-nuevo");
+
+        servicio.restablecer("tok", "Nueva.Clave2026");
+
+        assertTrue(u.getCorreoVerificado());
+    }
+
+    @Test
     void restablecerCambiaLaClaveDesbloqueaYAnulaLosEnlaces() {
         UsuarioSeguridad u = usuario("A");
         when(enlaces.findByTokenHash(RecuperacionPasswordService.hash("tok"))).thenReturn(Optional.of(enlaceVigente(u, "tok")));

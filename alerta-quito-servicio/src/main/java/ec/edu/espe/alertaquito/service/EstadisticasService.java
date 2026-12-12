@@ -1,5 +1,8 @@
 package ec.edu.espe.alertaquito.service;
 
+import ec.edu.espe.alertaquito.entity.negocio.EstadoReporte;
+import ec.edu.espe.alertaquito.utils.SeguimientoReporte;
+import java.time.LocalDateTime;
 import ec.edu.espe.alertaquito.dto.EstadisticasDTO;
 import ec.edu.espe.alertaquito.repository.negocio.ReporteRepository;
 import org.springframework.stereotype.Service;
@@ -24,6 +27,11 @@ public class EstadisticasService {
         Map<String, Long> porTipo = new LinkedHashMap<>();
         reportes.contarPorTipo().forEach(f -> porTipo.put((String) f[0], (Long) f[1]));
         long total = porEstado.values().stream().mapToLong(Long::longValue).sum();
-        return new EstadisticasDTO(total, porEstado, porTipo);
+        LocalDateTime ahora = LocalDateTime.now();
+        long sinRespuesta = reportes.buscarPorEstado(EstadoReporte.REGISTRADO).stream()
+                .filter(r -> SeguimientoReporte.sinRespuesta(r.getEstado(),
+                        Boolean.TRUE.equals(r.getTipoIncidente().getEsEmergencia()), r.getFechaCreacion(), ahora))
+                .count();
+        return new EstadisticasDTO(total, porEstado, porTipo, sinRespuesta);
     }
 }

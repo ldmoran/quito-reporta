@@ -17,7 +17,7 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Entidades</h4>
+          <h1>Entidades</h1>
           <p>Instituciones que reciben y atienden los reportes. Nada se borra: se desactivan y se pueden reactivar.</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" (click)="nueva()">
@@ -44,16 +44,26 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
         </div>
       </div>
 
+      @if (sinFuncionarios().length > 0) {
+        <div class="alert alert-warning" role="status">
+          <i class="fa fa-exclamation-triangle me-2" aria-hidden="true"></i>
+          <strong>{{ sinFuncionarios().length === 1 ? 'Una entidad activa no tiene' : sinFuncionarios().length + ' entidades activas no tienen' }}
+            funcionarios:</strong>
+          {{ nombresSinFuncionarios() }}. Los reportes de sus tipos de incidente se quedarán sin respuesta hasta que designe a alguien en
+          Funcionarios.
+        </div>
+      }
+
       <div class="custom-table">
         <table class="table align-middle tabla-apilada">
           <thead>
             <tr>
-              <th>Código</th>
-              <th>Nombre</th>
-              <th>Tipos activos</th>
-              <th>Funcionarios activos</th>
-              <th>Estado</th>
-              <th></th>
+              <th scope="col">Código</th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Tipos activos</th>
+              <th scope="col">Funcionarios activos</th>
+              <th scope="col">Estado</th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>
@@ -64,8 +74,19 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
                   <span>{{ e.nombre }}@if (e.descripcion) {<br /><small class="text-muted">{{ e.descripcion }}</small>}</span>
                 </td>
                 <td data-label="Tipos activos">{{ e.tiposActivos }}</td>
-                <td data-label="Funcionarios activos">{{ e.funcionariosActivos }}</td>
-                <td data-label="Estado">{{ e.estado === 'A' ? 'Activa' : 'Inactiva' }}</td>
+                <td data-label="Funcionarios activos">
+                  <span class="d-flex flex-wrap align-items-center gap-2">
+                    {{ e.funcionariosActivos }}
+                    @if (e.estado === 'A' && e.funcionariosActivos === 0) {
+                      <span class="etiqueta alerta-espera" title="Sus reportes no tienen quién los atienda">Sin funcionarios</span>
+                    }
+                  </span>
+                </td>
+                <td data-label="Estado">
+                  <span class="etiqueta" [class.estado-RESUELTO]="e.estado === 'A'" [class.estado-RECHAZADO]="e.estado !== 'A'">
+                    {{ e.estado === 'A' ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </td>
                 <td class="text-end text-nowrap acciones-fila">
                   <button type="button" class="btn btn-secondary btn-sm me-1" (click)="editar(e)">
                     <i class="fa fa-pencil me-1" aria-hidden="true"></i>Editar
@@ -97,6 +118,8 @@ export class EntidadesComponent implements OnInit {
   private readonly alertas = inject(AlertasService);
 
   readonly entidades = signal<EntidadAdmin[]>([]);
+  readonly sinFuncionarios = computed(() => this.entidades().filter((e) => e.estado === 'A' && e.funcionariosActivos === 0));
+  readonly nombresSinFuncionarios = computed(() => this.sinFuncionarios().map((e) => e.codigo).join(', '));
   readonly busqueda = signal('');
   readonly estado = signal<FiltroEstado>('TODOS');
   readonly errorCarga = signal('');

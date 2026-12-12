@@ -5,6 +5,7 @@ import ec.edu.espe.alertaquito.auth.service.AuthService;
 import ec.edu.espe.alertaquito.entity.negocio.Usuario;
 import ec.edu.espe.alertaquito.entity.seguridad.IntentoAcceso;
 import ec.edu.espe.alertaquito.entity.seguridad.UsuarioSeguridad;
+import ec.edu.espe.alertaquito.exception.CuentaSinVerificarException;
 import ec.edu.espe.alertaquito.repository.seguridad.IntentoAccesoRepository;
 import ec.edu.espe.alertaquito.repository.seguridad.UsuarioSeguridadRepository;
 import ec.edu.espe.alertaquito.service.UsuarioFichaService;
@@ -71,6 +72,11 @@ public class AuthServiceImpl implements AuthService {
                 throw new LockedException(MENSAJE_BLOQUEADO);
             }
             throw new BadCredentialsException(MENSAJE_CREDENCIALES);
+        }
+
+        if (Boolean.FALSE.equals(u.getCorreoVerificado())) {
+            intentos.save(new IntentoAcceso(u.getUsuario(), false, "Correo sin verificar"));
+            throw new CuentaSinVerificarException();
         }
 
         Set<String> perfiles = u.getPerfiles().stream()

@@ -83,6 +83,11 @@ class FlujoReportesIT {
         r.add("spring.seguridad-datasource.username", SEGURIDAD::getUsername);
         r.add("spring.seguridad-datasource.password", SEGURIDAD::getPassword);
         r.add("app.almacenamiento.directorio", () -> EVIDENCIAS.toString());
+        // Estas pruebas hacen decenas de inicios de sesion seguidos desde la misma IP: el limite de solicitudes se
+        // sube a un valor inalcanzable. El limite en si se prueba aparte (LimiteSolicitudesFilterTest).
+        r.add("app.limites.general-por-minuto", () -> "1000000");
+        r.add("app.limites.cuentas-por-minuto", () -> "1000000");
+        r.add("app.limites.reportes-por-hora", () -> "1000000");
     }
 
     /** El correo se simula: asi la prueba puede leer el enlace de restablecimiento que se habria enviado. */
@@ -93,7 +98,7 @@ class FlujoReportesIT {
 
     // ------------------------------------------------------------ ayudas
 
-    static final byte[] JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00, 0x01};
+    static final byte[] JPG = ImagenesDePrueba.jpeg();
 
     ResultActions login(String usuario, String clave) throws Exception {
         return mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -846,5 +851,125 @@ class FlujoReportesIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").isNumber())
                 .andExpect(jsonPath("$.porTipo.Bache").isNumber());
+    }
+
+    // ------------------------------------------------------------ comentarios de la ingeniera
+
+    ResultActions crearReporteSinFoto(String token, int idTipo) throws Exception {
+        String datos = "{\"idTipoIncidente\":" + idTipo + ",\"descripcion\":\"prueba\",\"latitud\":-0.2000"
+                + ",\"longitud\":-78.5000,\"direccion\":\"Av. 10 de Agosto y Colon\"}";
+        return mvc.perform(multipart("/api/reportes")
+                .file(new MockMultipartFile("datos", "", "application/json", datos.getBytes(StandardCharsets.UTF_8)))
+                .header("Authorization", "Bearer " + token));
+    }
+
+    @Test
+    void unaEmergenciaSePuedeEnviarSinFotoYAdjuntarlaDespues() throws Exception {
+        String tk = ciudadano();
+
+        String cuerpo = crearReporteSinFoto(tk, idTipo(tk, "Robo o asalto")).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.reporte.esEmergencia").value(true))
+                .andExpect(jsonPath("$.evidencias.length()").value(0))
+                .andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(cuerpo, "$.reporte.id");
+
+        mvc.perform(multipart("/api/reportes/" + id + "/foto")
+                        .file(new MockMultipartFile("foto", "foto.jpg", "image/jpeg", JPG))
+                        .header("Authorization", "Bearer " + tk))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.evidencias.length()").value(1));
+        // solo una vez
+        mvc.perform(multipart("/api/reportes/" + id + "/foto")
+                        .file(new MockMultipartFile("foto", "foto.jpg", "image/jpeg", JPG))
+                        .header("Authorization", "Bearer " + tk))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unReporteQueNoEsEmergenciaSigueExigiendoLaFoto() throws Exception {
+        String tk = ciudadano();
+
+        crearReporteSinFoto(tk, idTipo(tk, "Bache")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("foto")));
+    }
+
+    @Test
+    void unArchivoQueNoEsUnaImagenSeRechaza() throws Exception {
+        String tk = ciudadano();
+        String datos = "{\"idTipoIncidente\":" + idTipo(tk, "Bache") + ",\"latitud\":-0.2000,\"longitud\":-78.5000}";
+
+        mvc.perform(multipart("/api/reportes")
+                        .file(new MockMultipartFile("datos", "", "application/json", datos.getBytes(StandardCharsets.UTF_8)))
+                        .file(new MockMultipartFile("foto", "x.jpg", "image/jpeg", new byte[]{1, 2, 3}))
+                        .header("Authorization", "Bearer " + tk))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("imagen")));
+    }
+
+    @Test
+    void rechazarUnReporteExigeElMotivo() throws Exception {
+        long id = reporteNuevo(ciudadano(), "Semáforo dañado");
+        String epmmop = token("func.epmmop", "Func123*");
+
+        // sin comentario (el ayudante cambiarEstado siempre manda uno, por eso se arma aparte)
+        mvc.perform(multipart("/api/reportes/" + id + "/estado").param("estado", "RECHAZADO")
+                        .header("Authorization", "Bearer " + epmmop))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("motivo")));
+        // con motivo si se puede
+        cambiarEstado(epmmop, id, "RECHAZADO", false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reporte.estado").value("RECHAZADO"));
+    }
+
+    @Test
+    void elAvisoDeDuplicadosCuentaLosReportesAbiertosCercanos() throws Exception {
+        String tk = ciudadano();
+        int tipo = idTipo(tk, "Bache");
+        crearReporte(tk, tipo, "-0.2100", "-78.4900").andExpect(status().isCreated());
+
+        mvc.perform(get("/api/reportes/cercanos").param("idTipoIncidente", String.valueOf(tipo))
+                        .param("latitud", "-0.2101").param("longitud", "-78.4901")
+                        .header("Authorization", "Bearer " + tk))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cantidad").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+        mvc.perform(get("/api/reportes/cercanos").param("idTipoIncidente", String.valueOf(tipo))
+                        .param("latitud", "-0.3000").param("longitud", "-78.3000")
+                        .header("Authorization", "Bearer " + tk))
+                .andExpect(jsonPath("$.cantidad").value(0));
+    }
+
+    @Test
+    void unaEmergenciaSinTomarPasaASinRespuestaTrasUnaHora() throws Exception {
+        String tk = ciudadano();
+        long id = reporteNuevo(tk, "Robo o asalto");
+        // recien creado: todavia dentro del plazo de 1 hora
+        mvc.perform(get("/api/reportes/mios").header("Authorization", "Bearer " + tk))
+                .andExpect(jsonPath("$[?(@.id==" + id + ")].sinRespuesta").value(false));
+
+        // se envejece el reporte 2 horas directamente en la base
+        // el disparador de la base impide cambiar fecha_creacion (protege el registro): se apaga solo un instante
+        try (var c = negocio.getConnection(); var st = c.createStatement()) {
+            st.execute("alter table reporte disable trigger trg_reporte_antes_actualizar");
+            try {
+                st.executeUpdate("update reporte set fecha_creacion = now() - interval '2 hours' where id_reporte = " + id);
+            } finally {
+                st.execute("alter table reporte enable trigger trg_reporte_antes_actualizar");
+            }
+        }
+        mvc.perform(get("/api/reportes/mios").header("Authorization", "Bearer " + tk))
+                .andExpect(jsonPath("$[?(@.id==" + id + ")].sinRespuesta").value(true));
+    }
+
+    @Test
+    void elRegistroSinCorreoDisponibleDejaLaCuentaVerificadaYPuedeEntrar() throws Exception {
+        String usuario = "verif" + System.nanoTime() % 100000;
+        String cuerpo = "{\"nombreCompleto\":\"Persona Verif\",\"cedula\":\"1712345678\",\"correo\":\"" + usuario
+                + "@x.ec\",\"usuario\":\"" + usuario + "\",\"password\":\"Segura#2026ab\"}";
+
+        mvc.perform(post("/api/auth/registro").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isCreated());
+
+        // el CorreoService de la prueba esta simulado y "no habilitado": la cuenta se da por verificada
+        login(usuario, "Segura#2026ab").andExpect(status().isOk());
     }
 }

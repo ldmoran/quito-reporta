@@ -2,7 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
-import { mensajeDeError } from '../../core/mensajes';
+import { esCuentaSinVerificar, mensajeDeError } from '../../core/mensajes';
 import { claveSegura } from '../../core/validadores';
 import { FondoAccesoComponent } from '../../shared/fondo-acceso.component';
 import { RequisitosClaveComponent } from '../../shared/requisitos-clave.component';
@@ -101,10 +101,15 @@ export class RegistroComponent {
     this.error.set('');
     const datos = this.form.getRawValue();
     this.auth.registrar(datos).subscribe({
+      // Si el correo está activo, la cuenta queda pendiente: el login responde "sin verificar" y se pasa a la
+      // pantalla del código. Si no hay correo (desarrollo), la cuenta ya viene verificada y entra directo.
       next: () =>
         this.auth.login(datos.usuario, datos.password).subscribe({
           next: () => void this.router.navigate([this.auth.rutaInicio()]),
-          error: () => void this.router.navigate(['/login']),
+          error: (e) =>
+            void this.router.navigate([esCuentaSinVerificar(e) ? '/verificar-cuenta' : '/login'], {
+              queryParams: esCuentaSinVerificar(e) ? { usuario: datos.usuario, nueva: 1 } : {},
+            }),
         }),
       error: (e) => {
         this.error.set(mensajeDeError(e));

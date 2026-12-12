@@ -8,8 +8,10 @@ import ec.edu.espe.alertaquito.dto.EstadisticasDTO;
 import ec.edu.espe.alertaquito.dto.FuncionarioCreadoDTO;
 import ec.edu.espe.alertaquito.dto.FuncionarioDTO;
 import ec.edu.espe.alertaquito.dto.RegistrarFuncionarioRequest;
+import ec.edu.espe.alertaquito.dto.UsuarioAdminDTO;
 import ec.edu.espe.alertaquito.service.EstadisticasService;
 import ec.edu.espe.alertaquito.service.FuncionarioAdminService;
+import ec.edu.espe.alertaquito.service.UsuarioSeguridadService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,10 +27,19 @@ public class AdminController {
 
     private final FuncionarioAdminService funcionarios;
     private final EstadisticasService estadisticas;
+    private final UsuarioSeguridadService usuarios;
 
-    public AdminController(FuncionarioAdminService funcionarios, EstadisticasService estadisticas) {
+    public AdminController(FuncionarioAdminService funcionarios, EstadisticasService estadisticas,
+                           UsuarioSeguridadService usuarios) {
         this.funcionarios = funcionarios;
         this.estadisticas = estadisticas;
+        this.usuarios = usuarios;
+    }
+
+    /** Buscador de usuarios (por usuario, nombre o correo) para desbloquear o restablecer la clave sin teclear el login. */
+    @GetMapping("/usuarios")
+    public List<UsuarioAdminDTO> buscarUsuarios(@RequestParam(defaultValue = "") String q) {
+        return usuarios.buscar(q).stream().map(UsuarioAdminDTO::desde).toList();
     }
 
     @GetMapping("/funcionarios")

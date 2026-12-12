@@ -3,7 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { MARCA } from '../../core/marca';
-import { mensajeDeError } from '../../core/mensajes';
+import { esCuentaSinVerificar, mensajeDeError } from '../../core/mensajes';
 import { FondoAccesoComponent } from '../../shared/fondo-acceso.component';
 
 @Component({
@@ -81,6 +81,10 @@ export class LoginComponent {
     this.auth.login(usuario.trim(), password).subscribe({
       next: () => void this.router.navigate([this.auth.rutaInicio()]),
       error: (e) => {
+        if (esCuentaSinVerificar(e)) {
+          void this.router.navigate(['/verificar-cuenta'], { queryParams: { usuario: usuario.trim() } });
+          return;
+        }
         this.error.set(mensajeDeError(e));
         this.cargando.set(false);
       },

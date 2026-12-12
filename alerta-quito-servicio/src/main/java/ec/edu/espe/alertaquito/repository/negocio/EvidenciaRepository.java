@@ -8,4 +8,6 @@ import java.util.List;
 public interface EvidenciaRepository extends JpaRepository<Evidencia, Long> {
 
     List<Evidencia> findByReporteIdReporteOrderByFecha(Long idReporte);
+
+    boolean existsByReporteIdReporteAndTipo(Long idReporte, String tipo);
 }

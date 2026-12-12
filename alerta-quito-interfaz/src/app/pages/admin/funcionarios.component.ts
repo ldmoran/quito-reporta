@@ -18,7 +18,7 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Funcionarios</h4>
+          <h1>Funcionarios</h1>
           <p>Personas designadas por cada entidad de respuesta para atender sus reportes.</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" (click)="nuevo()">
@@ -50,12 +50,11 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
         <table class="table align-middle tabla-apilada">
           <thead>
             <tr>
-              <th>Nombre</th>
-              <th>Usuario</th>
-              <th>Entidad</th>
-              <th>Cargo</th>
-              <th>Estado</th>
-              <th></th>
+              <th scope="col">Nombre</th>
+              <th scope="col">Usuario</th>
+              <th scope="col">Entidad y cargo</th>
+              <th scope="col">Estado</th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>
@@ -65,18 +64,24 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
                   <span>{{ f.nombreCompleto }}<br /><small class="text-muted">{{ f.correo }}</small></span>
                 </td>
                 <td data-label="Usuario">{{ f.usuario }}</td>
-                <td data-label="Entidad">{{ f.entidadCodigo }}</td>
-                <td data-label="Cargo">{{ f.cargo }}</td>
-                <td data-label="Estado">
-                  <span>{{ f.estado === 'A' ? 'Activo' : 'Dado de baja' }}<br />
-                  <small class="text-muted">{{ f.fechaDesignacion | date: 'dd/MM/yyyy' }}</small></span>
+                <td data-label="Entidad y cargo">
+                  <span><strong>{{ f.entidadCodigo }}</strong>@if (f.cargo) {<br /><small class="text-muted">{{ f.cargo }}</small>}</span>
                 </td>
-                <td class="text-end text-nowrap acciones-fila">
-                  <button type="button" class="btn btn-secondary btn-sm me-1" (click)="editar(f)">
+                <td data-label="Estado">
+                  <span>
+                    <span class="etiqueta" [class.estado-RESUELTO]="f.estado === 'A'" [class.estado-RECHAZADO]="f.estado !== 'A'">
+                      {{ f.estado === 'A' ? 'Activo' : 'Dado de baja' }}
+                    </span><br />
+                    <small class="text-muted">Desde {{ f.fechaDesignacion | date: 'dd/MM/yyyy' }}</small>
+                  </span>
+                </td>
+                <td class="text-end acciones-fila">
+                  <div class="acciones-envueltas">
+                  <button type="button" class="btn btn-secondary btn-sm" (click)="editar(f)">
                     <i class="fa fa-pencil me-1" aria-hidden="true"></i>Editar
                   </button>
                   @if (f.estado === 'A') {
-                    <button type="button" class="btn btn-secondary btn-sm me-1" (click)="restablecer(f)">
+                    <button type="button" class="btn btn-secondary btn-sm" (click)="restablecer(f)">
                       <i class="fa fa-refresh me-1" aria-hidden="true"></i>Restablecer clave
                     </button>
                     <button type="button" class="btn btn-outline-danger btn-sm" (click)="darDeBaja(f)">
@@ -87,11 +92,12 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
                       <i class="fa fa-user-plus me-1" aria-hidden="true"></i>Dar de alta
                     </button>
                   }
+                  </div>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="text-center text-muted py-4">No hay funcionarios que coincidan.</td>
+                <td colspan="5" class="text-center text-muted py-4">No hay funcionarios que coincidan.</td>
               </tr>
             }
           </tbody>

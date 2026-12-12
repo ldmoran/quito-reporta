@@ -259,13 +259,17 @@ CREATE TRIGGER trg_reporte_despues_insertar
 AFTER INSERT ON reporte
 FOR EACH ROW EXECUTE FUNCTION fn_reporte_despues_insertar();
 
--- Un reporte sin foto no puede existir (RF-04). Es un constraint trigger
--- DEFERRED: se revisa al COMMIT, para que la app pueda insertar primero el
--- reporte y luego la evidencia dentro de la misma transaccion.
+-- Un reporte sin foto no puede existir (RF-04), SALVO los de emergencia: ahi pedir
+-- una foto retrasaria la solicitud de ayuda, asi que se permite enviarla despues
+-- (el ciudadano puede adjuntarla luego desde el detalle del reporte). Es un
+-- constraint trigger DEFERRED: se revisa al COMMIT, para que la app pueda insertar
+-- primero el reporte y luego la evidencia dentro de la misma transaccion.
 CREATE OR REPLACE FUNCTION fn_reporte_exige_foto() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM evidencia WHERE id_reporte = NEW.id_reporte AND tipo = 'CREACION') THEN
+    IF NOT EXISTS (SELECT 1 FROM evidencia WHERE id_reporte = NEW.id_reporte AND tipo = 'CREACION')
+       AND NOT COALESCE((SELECT es_emergencia FROM tipo_incidente
+                         WHERE id_tipo_incidente = NEW.id_tipo_incidente), FALSE) THEN
         RAISE EXCEPTION 'El reporte % no tiene la foto de evidencia obligatoria', NEW.codigo
             USING ERRCODE = 'check_violation';
     END IF;

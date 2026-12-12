@@ -70,6 +70,27 @@ export interface ReporteResumen {
   direccion: string | null;
   fechaCreacion: string;
   fechaActualizacion: string;
+  /** Sigue REGISTRADO pasado el plazo (1 h en emergencias, 24 h en el resto). Alerta de seguimiento, no promesa. */
+  sinRespuesta: boolean;
+  horasEspera: number;
+  esEmergencia: boolean;
+}
+
+/** Aviso de posible duplicado: solo cantidad y fecha, nunca datos de otras personas. */
+export interface ReportesCercanos {
+  cantidad: number;
+  masReciente: string | null;
+  metros: number;
+}
+
+export interface UsuarioAdmin {
+  usuario: string;
+  nombreCompleto: string;
+  correo: string;
+  perfiles: string[];
+  activo: boolean;
+  bloqueado: boolean;
+  correoVerificado: boolean;
 }
 
 export interface HistorialEstado {
@@ -138,6 +159,8 @@ export interface Estadisticas {
   total: number;
   porEstado: Record<string, number>;
   porTipo: Record<string, number>;
+  /** Reportes REGISTRADOS que superaron el plazo de seguimiento. */
+  sinRespuesta: number;
 }
 
 export interface EdicionFuncionario {

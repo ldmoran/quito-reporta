@@ -1,9 +1,16 @@
 name: CI
 
+# Ramas como en los laboratorios: desarrollo -> pruebas -> main. El CI corre en cada push a esas tres ramas y en
+# cada pull request hacia pruebas o main (las reglas de la rama exigen que estos jobs pasen antes de fusionar).
 on:
   push:
-    branches: [main]
+    branches: [main, desarrollo, pruebas]
   pull_request:
+    branches: [pruebas, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -23,10 +30,25 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      # Docker 29 exige clientes con API 1.44 o mayor; Testcontainers 1.x usa 1.32 y falla con
+      # "Could not find a valid Docker environment". Se fija el API del cliente.
+      - name: Fijar la version del API de Docker para Testcontainers
+        run: echo "api.version=1.44" > ~/.docker-java.properties
       # verify = pruebas unitarias (surefire) + integracion con Testcontainers (failsafe).
       # El runner trae Docker, asi que levanta dos Postgres reales con los reset_*.sql.
       - name: Compilar y probar
         run: mvn -B verify
+      - name: Mostrar el detalle de las pruebas que fallaron
+        if: failure()
+        run: |
+          for f in target/failsafe-reports/*.txt target/surefire-reports/*.txt; do
+            if grep -q -E "FAILURE|ERROR" "$f" 2>/dev/null; then
+              echo "=================== $f"
+              head -c 6000 "$f"
+            fi
+          done
+          echo "=================== causas (primeras)"
+          grep -h -m3 -E "Caused by|ExceptionInInitializerError|Could not find a valid Docker|Container startup failed" target/failsafe-reports/*.txt 2>/dev/null | head -12
       - name: Subir reportes de pruebas
         if: failure()
         uses: actions/upload-artifact@v4

@@ -2,6 +2,7 @@ package ec.edu.espe.alertaquito.auth.security;
 
 import ec.edu.espe.alertaquito.config.AppProperties;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -29,7 +30,11 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter,
-                                           @Qualifier("alertaQuitoCors") CorsConfigurationSource cors) throws Exception {
+                                           @Qualifier("alertaQuitoCors") CorsConfigurationSource cors,
+                                           @Value("${app.limites.general-por-minuto:300}") int generalPorMinuto,
+                                           @Value("${app.limites.cuentas-por-minuto:20}") int cuentasPorMinuto,
+                                           @Value("${app.limites.reportes-por-hora:10}") int reportesPorHora)
+            throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(c -> c.configurationSource(cors))
@@ -38,10 +43,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/registro", "/api/auth/olvide-password",
-                                "/api/auth/restablecer-password").permitAll()
+                                "/api/auth/restablecer-password", "/api/auth/verificar-correo",
+                                "/api/auth/reenviar-codigo").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
+                // Despues del JWT, para poder limitar los reportes por usuario y no solo por IP.
+                .addFilterAfter(new LimiteSolicitudesFilter(
+                        new LimiteSolicitudesFilter.Limites(generalPorMinuto, cuentasPorMinuto, reportesPorHora)),
+                        JwtAuthenticationFilter.class);
         return http.build();
     }
 

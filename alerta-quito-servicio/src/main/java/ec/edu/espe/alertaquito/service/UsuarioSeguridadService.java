@@ -31,9 +31,18 @@ public class UsuarioSeguridadService {
         this.auditoria = auditoria;
     }
 
+    /** Cuentas que crea el administrador: nacen con el correo verificado (reciben su clave temporal ahi). */
     @Transactional(transactionManager = TM)
     public UsuarioSeguridad crear(String nombreCompleto, String cedula, String correo, String login,
                                   String password, String codigoPerfil, boolean debeCambiarPassword, String actor) {
+        return crear(nombreCompleto, cedula, correo, login, password, codigoPerfil, debeCambiarPassword, true, actor);
+    }
+
+    /** @param correoVerificado false en el autoregistro: la persona debe ingresar el codigo enviado a su correo. */
+    @Transactional(transactionManager = TM)
+    public UsuarioSeguridad crear(String nombreCompleto, String cedula, String correo, String login,
+                                  String password, String codigoPerfil, boolean debeCambiarPassword,
+                                  boolean correoVerificado, String actor) {
         if (usuarios.existsByUsuario(login)) {
             throw new ReglaNegocioException("El nombre de usuario '" + login + "' ya esta en uso.");
         }
@@ -55,6 +64,7 @@ public class UsuarioSeguridadService {
         u.setIntentosFallidos((short) 0);
         u.setBloqueado(false);
         u.setDebeCambiarPassword(debeCambiarPassword);
+        u.setCorreoVerificado(correoVerificado);
         u.getPerfiles().add(perfil);
         return usuarios.save(u);
     }
@@ -125,6 +135,13 @@ public class UsuarioSeguridadService {
         java.util.Map<Integer, String> mapa = new java.util.HashMap<>();
         usuarios.findAllById(ids).forEach(u -> mapa.put(u.getIdUsuario(), u.getCedula()));
         return mapa;
+    }
+
+    /** Buscador de usuarios del administrador: hasta 50 coincidencias. Sin texto devuelve los primeros 50. */
+    @Transactional(transactionManager = TM, readOnly = true)
+    public java.util.List<UsuarioSeguridad> buscar(String texto) {
+        String q = texto == null ? "" : texto.trim();
+        return usuarios.buscar(q, org.springframework.data.domain.PageRequest.of(0, 50));
     }
 
     @Transactional(transactionManager = TM, readOnly = true)

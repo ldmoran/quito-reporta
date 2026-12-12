@@ -3,13 +3,15 @@ import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular
 import { Router, RouterLink } from '@angular/router';
 import { Subscription, interval, startWith, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
-import { COLOR_PRIORIDAD, etiquetaEstado, iconoTipo } from '../../core/etiquetas';
+import { COLOR_PRIORIDAD, ETIQUETA_PRIORIDAD, etiquetaEstado, iconoTipo } from '../../core/etiquetas';
 import { mensajeDeError } from '../../core/mensajes';
 import { ReporteResumen } from '../../core/modelos';
 import { EstadoChipComponent, PrioridadChipComponent } from '../../shared/insignias.component';
 import { MapaComponent, PuntoMapa } from '../../shared/mapa.component';
 
 const CADA_MS = 10_000;
+
+type Filtro = 'todos' | 'emergencias' | 'sinrespuesta';
 
 @Component({
   selector: 'app-bandeja',
@@ -19,8 +21,13 @@ const CADA_MS = 10_000;
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Bandeja de reportes</h4>
-          <p>Reportes derivados a su entidad, con las emergencias primero. Se actualiza cada 10 segundos.</p>
+          <h1>Bandeja de reportes</h1>
+          <p>
+            Reportes derivados a su entidad, con las emergencias primero.
+            @if (actualizado()) {
+              Actualizado a las {{ actualizado() | date: 'HH:mm:ss' }}; se renueva solo cada 10 segundos.
+            }
+          </p>
         </div>
         <div class="form-check">
           <input class="form-check-input" type="checkbox" id="cerrados" [checked]="incluirCerrados()" (change)="alternarCerrados($event)" />
@@ -29,29 +36,72 @@ const CADA_MS = 10_000;
       </div>
 
       @if (nuevasEmergencias() > 0) {
-        <div class="alert alert-danger py-2" role="alert">
-          <i class="fa fa-bell me-2" aria-hidden="true"></i>
-          Llegaron {{ nuevasEmergencias() }} reporte(s) de prioridad crítica.
+        <div class="alert alert-danger py-2 d-flex align-items-center gap-2" role="alert">
+          <span><i class="fa fa-bell me-2" aria-hidden="true"></i>Llegaron {{ nuevasEmergencias() }} reporte(s) de prioridad crítica.</span>
+          <button type="button" class="btn btn-sm btn-light ms-auto" (click)="nuevasEmergencias.set(0)">Entendido</button>
         </div>
       }
       @if (error()) {
         <div class="alert alert-danger" role="alert">{{ error() }}</div>
       }
+
+      @if (reportes().length > 0) {
+        <div class="filtros-bandeja" role="group" aria-label="Filtrar reportes">
+          <button type="button" class="filtro" [class.activo]="filtro() === 'todos'" [attr.aria-pressed]="filtro() === 'todos'" (click)="filtro.set('todos')">
+            Todos <span class="cuenta">{{ reportes().length }}</span>
+          </button>
+          <button
+            type="button"
+            class="filtro"
+            [class.activo]="filtro() === 'emergencias'"
+            [attr.aria-pressed]="filtro() === 'emergencias'"
+            (click)="filtro.set('emergencias')"
+          >
+            Emergencias <span class="cuenta">{{ totalEmergencias() }}</span>
+          </button>
+          <button
+            type="button"
+            class="filtro"
+            [class.activo]="filtro() === 'sinrespuesta'"
+            [attr.aria-pressed]="filtro() === 'sinrespuesta'"
+            (click)="filtro.set('sinrespuesta')"
+          >
+            Sin respuesta <span class="cuenta" [class.alerta]="totalSinRespuesta() > 0">{{ totalSinRespuesta() }}</span>
+          </button>
+        </div>
+      }
+
       @if (cargado() && reportes().length === 0) {
-        <p class="text-muted mb-0">No hay reportes pendientes.</p>
+        <div class="estado-vacio">
+          <i class="fa fa-inbox" aria-hidden="true"></i>
+          <p class="mb-1"><strong>No hay reportes pendientes.</strong></p>
+          <p class="text-muted mb-0">Cuando un ciudadano reporte un incidente de su entidad, aparecerá aquí.</p>
+        </div>
       }
 
       @if (reportes().length > 0) {
-        <app-mapa [puntos]="puntos()" (puntoClick)="abrir($event)" altura="280px" />
+        <app-mapa [puntos]="puntos()" (puntoClick)="abrir($event)" altura="260px" />
+        <ul class="leyenda-mapa" aria-label="Colores del mapa por prioridad">
+          @for (p of prioridades; track p) {
+            <li><span class="punto" [style.background]="colores[p]"></span>{{ etiquetasPrioridad[p] }}</li>
+          }
+        </ul>
+
+        @if (visibles().length === 0) {
+          <p class="text-muted mt-3 mb-0">Ningún reporte coincide con este filtro.</p>
+        }
         <ul class="lista-reportes">
-          @for (r of reportes(); track r.id) {
+          @for (r of visibles(); track r.id) {
             <li>
               <a class="reporte-item" [class.critico]="r.prioridad === 1" [routerLink]="['/reporte', r.id]">
                 <span class="icono-tipo"><i [class]="icono(r.tipoIncidente)" aria-hidden="true"></i></span>
                 <span class="cuerpo">
                   <strong>{{ r.tipoIncidente }}</strong>
-                  <small>{{ r.codigo }} - {{ r.fechaCreacion | date: 'dd/MM HH:mm' }} - {{ r.direccion || 'Sin dirección' }}</small>
+                  <small>{{ r.codigo }} - {{ r.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }} - {{ r.direccion || 'Sin dirección' }}</small>
                 </span>
+                @if (r.sinRespuesta) {
+                  <span class="etiqueta alerta-espera" title="Nadie ha tomado este reporte">Sin respuesta · {{ r.horasEspera }} h</span>
+                }
                 <app-prioridad-chip [prioridad]="r.prioridad" />
                 <app-estado-chip [estado]="r.estado" />
               </a>
@@ -71,10 +121,26 @@ export class BandejaComponent implements OnInit, OnDestroy {
   readonly cargado = signal(false);
   readonly error = signal('');
   readonly nuevasEmergencias = signal(0);
+  readonly actualizado = signal<Date | null>(null);
+  readonly filtro = signal<Filtro>('todos');
   readonly icono = iconoTipo;
+  readonly prioridades = [1, 2, 3, 4];
+  readonly colores = COLOR_PRIORIDAD;
+  readonly etiquetasPrioridad = ETIQUETA_PRIORIDAD;
+
+  readonly totalEmergencias = computed(() => this.reportes().filter((r) => r.esEmergencia).length);
+  readonly totalSinRespuesta = computed(() => this.reportes().filter((r) => r.sinRespuesta).length);
+
+  readonly visibles = computed(() => {
+    const f = this.filtro();
+    const todos = this.reportes();
+    if (f === 'emergencias') return todos.filter((r) => r.esEmergencia);
+    if (f === 'sinrespuesta') return todos.filter((r) => r.sinRespuesta);
+    return todos;
+  });
 
   readonly puntos = computed<PuntoMapa[]>(() =>
-    this.reportes().map((r) => ({
+    this.visibles().map((r) => ({
       id: r.id,
       lat: r.latitud,
       lng: r.longitud,
@@ -118,6 +184,7 @@ export class BandejaComponent implements OnInit, OnDestroy {
           }
           this.conocidos = new Set(lista.map((r) => r.id));
           this.reportes.set(lista);
+          this.actualizado.set(new Date());
           this.cargado.set(true);
           this.error.set('');
         },

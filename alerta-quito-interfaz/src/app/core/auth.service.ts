@@ -40,8 +40,18 @@ export class AuthService {
     return this.http.post<{ mensaje: string }>(`${environment.apiUrl}/auth/restablecer-password`, { token, passwordNueva });
   }
 
-  registrar(datos: RegistroCiudadano): Observable<void> {
-    return this.http.post<void>(`${environment.apiUrl}/auth/registro`, datos);
+  registrar(datos: RegistroCiudadano): Observable<{ mensaje: string }> {
+    return this.http.post<{ mensaje: string }>(`${environment.apiUrl}/auth/registro`, datos);
+  }
+
+  /** Confirma el correo con el código de 6 dígitos que llegó por correo. */
+  verificarCorreo(usuario: string, codigo: string): Observable<{ mensaje: string }> {
+    return this.http.post<{ mensaje: string }>(`${environment.apiUrl}/auth/verificar-correo`, { usuario, codigo });
+  }
+
+  /** La respuesta es siempre la misma exista o no la cuenta. */
+  reenviarCodigo(usuario: string): Observable<{ mensaje: string }> {
+    return this.http.post<{ mensaje: string }>(`${environment.apiUrl}/auth/reenviar-codigo`, { usuario });
   }
 
   logout(): void {

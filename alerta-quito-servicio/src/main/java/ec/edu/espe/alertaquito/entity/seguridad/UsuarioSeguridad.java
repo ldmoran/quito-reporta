@@ -42,6 +42,9 @@ public class UsuarioSeguridad {
 
     private Boolean debeCambiarPassword;
 
+    /** FALSE hasta que la persona confirma su correo con el codigo de 6 digitos. */
+    private Boolean correoVerificado;
+
     private LocalDateTime ultimoAcceso;
 
     @Column(insertable = false, updatable = false)
