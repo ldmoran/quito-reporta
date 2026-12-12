@@ -4,6 +4,7 @@ import ec.edu.espe.alertaquito.auth.security.UsuarioAutenticado;
 import ec.edu.espe.alertaquito.dto.CrearReporteRequest;
 import ec.edu.espe.alertaquito.dto.ReporteDetalleDTO;
 import ec.edu.espe.alertaquito.dto.ReporteResumenDTO;
+import ec.edu.espe.alertaquito.dto.ReportesCercanosDTO;
 import ec.edu.espe.alertaquito.entity.negocio.EstadoReporte;
 import ec.edu.espe.alertaquito.service.ReporteService;
 import jakarta.validation.Valid;
@@ -15,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @RestController
@@ -27,14 +29,30 @@ public class ReporteController {
         this.reportes = reportes;
     }
 
-    /** multipart: parte "datos" (JSON) + parte "foto" (imagen). */
+    /** multipart: parte "datos" (JSON) + parte "foto" (imagen; opcional solo en emergencias). */
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('CIUDAD')")
     @ResponseStatus(HttpStatus.CREATED)
     public ReporteDetalleDTO crear(@Valid @RequestPart("datos") CrearReporteRequest datos,
-                                   @RequestPart("foto") MultipartFile foto,
+                                   @RequestPart(value = "foto", required = false) MultipartFile foto,
                                    @AuthenticationPrincipal UsuarioAutenticado usuario) {
         return reportes.crear(datos, foto, usuario);
+    }
+
+    /** Aviso de posible duplicado antes de enviar: solo la cantidad de reportes abiertos cercanos del mismo tipo. */
+    @GetMapping("/cercanos")
+    @PreAuthorize("hasRole('CIUDAD')")
+    public ReportesCercanosDTO cercanos(@RequestParam Integer idTipoIncidente, @RequestParam BigDecimal latitud,
+                                        @RequestParam BigDecimal longitud) {
+        return reportes.cercanos(idTipoIncidente, latitud, longitud);
+    }
+
+    /** El ciudadano adjunta la foto de una emergencia que envio sin ella. */
+    @PostMapping(path = "/{id}/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('CIUDAD')")
+    public ReporteDetalleDTO adjuntarFoto(@PathVariable Long id, @RequestPart("foto") MultipartFile foto,
+                                          @AuthenticationPrincipal UsuarioAutenticado usuario) {
+        return reportes.adjuntarFoto(id, foto, usuario);
     }
 
     @GetMapping("/mios")

@@ -4,6 +4,7 @@ import ec.edu.espe.alertaquito.auth.security.UsuarioAutenticado;
 import ec.edu.espe.alertaquito.dto.CrearReporteRequest;
 import ec.edu.espe.alertaquito.dto.ReporteDetalleDTO;
 import ec.edu.espe.alertaquito.dto.ReporteResumenDTO;
+import ec.edu.espe.alertaquito.dto.ReportesCercanosDTO;
 import ec.edu.espe.alertaquito.entity.negocio.*;
 import ec.edu.espe.alertaquito.exception.RecursoNoEncontradoException;
 import ec.edu.espe.alertaquito.exception.ReglaNegocioException;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -27,6 +30,10 @@ public class ReporteServiceImpl implements ReporteService {
     private static final List<EstadoReporte> ABIERTOS =
             List.of(EstadoReporte.REGISTRADO, EstadoReporte.EN_REVISION, EstadoReporte.EN_ATENCION);
     private static final int MAX_COMENTARIO = 500;
+    /** ~0,0015 grados son unos 165 m: un cuadro, no un circulo exacto; basta para avisar de un posible duplicado. */
+    private static final double RADIO_GRADOS = 0.0015;
+    private static final int RADIO_METROS = 165;
+    private static final long VENTANA_HORAS_DUPLICADOS = 48;
 
     @PersistenceContext(unitName = "negocio")
     private EntityManager em;
@@ -56,12 +63,15 @@ public class ReporteServiceImpl implements ReporteService {
 
     @Override
     public ReporteDetalleDTO crear(CrearReporteRequest datos, MultipartFile foto, UsuarioAutenticado usuario) {
-        if (foto == null || foto.isEmpty()) {
-            throw new ReglaNegocioException("La foto es obligatoria para crear un reporte.");
-        }
         TipoIncidente tipo = tipos.findById(datos.idTipoIncidente())
                 .filter(t -> "A".equals(t.getEstado()))
                 .orElseThrow(() -> new RecursoNoEncontradoException("El tipo de incidente no existe o esta inactivo."));
+        boolean hayFoto = foto != null && !foto.isEmpty();
+        // Una emergencia no debe esperar por una foto: se puede enviar sin ella y adjuntarla despues.
+        if (!hayFoto && !Boolean.TRUE.equals(tipo.getEsEmergencia())) {
+            throw new ReglaNegocioException("La foto es obligatoria para este tipo de incidente. "
+                    + "Solo en una emergencia puede enviar el reporte sin foto.");
+        }
 
         Reporte r = new Reporte();
         r.setCiudadano(usuarios.getReferenceById(usuario.idUsuario()));
@@ -77,7 +87,9 @@ public class ReporteServiceImpl implements ReporteService {
         r.setUbicacion(ubicacion);
 
         reportes.saveAndFlush(r);   // aqui actuan los triggers: codigo, prioridad, derivacion, historial
-        guardarEvidencia(r, foto, Evidencia.CREACION, usuario.usuario());
+        if (hayFoto) {
+            guardarEvidencia(r, foto, Evidencia.CREACION, usuario.usuario());
+        }
         return armarDetalle(r);
     }
 
@@ -115,6 +127,9 @@ public class ReporteServiceImpl implements ReporteService {
         if (comentario != null && comentario.length() > MAX_COMENTARIO) {
             throw new ReglaNegocioException("El comentario no puede superar " + MAX_COMENTARIO + " caracteres.");
         }
+        if (nuevoEstado == EstadoReporte.RECHAZADO && (comentario == null || comentario.isBlank())) {
+            throw new ReglaNegocioException("Para rechazar un reporte debe indicar el motivo.");
+        }
         if (nuevoEstado == EstadoReporte.RESUELTO && (foto == null || foto.isEmpty())) {
             throw new ReglaNegocioException("No se puede resolver un reporte sin foto de evidencia.");
         }
@@ -131,6 +146,36 @@ public class ReporteServiceImpl implements ReporteService {
         reportes.saveAndFlush(r);   // aqui actuan los triggers: transicion valida e historial
         em.refresh(r);              // relee fecha_actualizacion, que cambia por trigger
         return armarDetalle(r);
+    }
+
+    @Override
+    public ReporteDetalleDTO adjuntarFoto(Long idReporte, MultipartFile foto, UsuarioAutenticado usuario) {
+        Reporte r = buscar(idReporte);
+        if (!r.getCiudadano().getIdUsuario().equals(usuario.idUsuario())) {
+            throw new AccessDeniedException("Solo quien envio el reporte puede adjuntarle la foto.");
+        }
+        if (foto == null || foto.isEmpty()) {
+            throw new ReglaNegocioException("Seleccione la foto que desea adjuntar.");
+        }
+        if (evidencias.existsByReporteIdReporteAndTipo(idReporte, Evidencia.CREACION)) {
+            throw new ReglaNegocioException("Este reporte ya tiene su foto.");
+        }
+        if (!ABIERTOS.contains(r.getEstado())) {
+            throw new ReglaNegocioException("El reporte ya esta cerrado: no se le pueden agregar fotos.");
+        }
+        guardarEvidencia(r, foto, Evidencia.CREACION, usuario.usuario());
+        return armarDetalle(r);
+    }
+
+    @Override
+    @Transactional(transactionManager = "negocioTransactionManager", readOnly = true)
+    public ReportesCercanosDTO cercanos(Integer idTipoIncidente, BigDecimal latitud, BigDecimal longitud) {
+        BigDecimal d = BigDecimal.valueOf(RADIO_GRADOS);
+        List<Reporte> cerca = reportes.buscarCercanos(idTipoIncidente, ABIERTOS,
+                LocalDateTime.now().minusHours(VENTANA_HORAS_DUPLICADOS),
+                latitud.subtract(d), latitud.add(d), longitud.subtract(d), longitud.add(d));
+        return new ReportesCercanosDTO(cerca.size(), cerca.isEmpty() ? null : cerca.get(0).getFechaCreacion(),
+                RADIO_METROS);
     }
 
     @Override

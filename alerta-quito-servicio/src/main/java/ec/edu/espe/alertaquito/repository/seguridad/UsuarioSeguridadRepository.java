@@ -16,4 +16,12 @@ public interface UsuarioSeguridadRepository extends JpaRepository<UsuarioSegurid
     boolean existsByUsuario(String usuario);
 
     boolean existsByCorreo(String correo);
+
+    /** Buscador del administrador: por usuario, nombre o correo (sin distinguir mayusculas), maximo 50. */
+    @org.springframework.data.jpa.repository.Query(
+            "select u from UsuarioSeguridad u where lower(u.usuario) like lower(concat('%', :q, '%')) " +
+            "or lower(u.nombreCompleto) like lower(concat('%', :q, '%')) " +
+            "or lower(u.correo) like lower(concat('%', :q, '%')) order by u.usuario")
+    java.util.List<UsuarioSeguridad> buscar(@org.springframework.data.repository.query.Param("q") String q,
+                                            org.springframework.data.domain.Pageable pagina);
 }

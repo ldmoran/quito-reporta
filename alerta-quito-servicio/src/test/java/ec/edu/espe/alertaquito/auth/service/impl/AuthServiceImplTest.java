@@ -64,6 +64,28 @@ class AuthServiceImplTest {
     }
 
     @Test
+    void conClaveCorrectaPeroCorreoSinVerificarNoEntraYSeRegistra() {
+        UsuarioSeguridad u = usuario("A", false, 0, "CIUDAD");
+        u.setCorreoVerificado(false);
+        when(usuarios.findByUsuario("ciudadano.demo")).thenReturn(Optional.of(u));
+        when(encoder.matches("Ciud123*", "hash")).thenReturn(true);
+
+        assertThrows(ec.edu.espe.alertaquito.exception.CuentaSinVerificarException.class,
+                () -> servicio.autenticar("ciudadano.demo", "Ciud123*"));
+        verify(fichas, never()).sincronizar(any(), any(), any(), any());
+    }
+
+    @Test
+    void conClaveIncorrectaNoRevelaSiLaCuentaEstaSinVerificar() {
+        UsuarioSeguridad u = usuario("A", false, 0, "CIUDAD");
+        u.setCorreoVerificado(false);
+        when(usuarios.findByUsuario("ciudadano.demo")).thenReturn(Optional.of(u));
+        when(encoder.matches("mala", "hash")).thenReturn(false);
+
+        assertThrows(BadCredentialsException.class, () -> servicio.autenticar("ciudadano.demo", "mala"));
+    }
+
+    @Test
     void loginCorrectoDevuelveElUsuarioConSusPerfiles() {
         UsuarioSeguridad u = usuario("A", false, 2, "CIUDAD");
         when(usuarios.findByUsuario("ciudadano.demo")).thenReturn(Optional.of(u));

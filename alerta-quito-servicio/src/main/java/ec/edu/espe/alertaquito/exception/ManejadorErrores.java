@@ -64,6 +64,12 @@ public class ManejadorErrores {
         return error(HttpStatus.LOCKED, e.getMessage());
     }
 
+    @ExceptionHandler(CuentaSinVerificarException.class)
+    public ResponseEntity<Map<String, String>> sinVerificar(CuentaSinVerificarException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("mensaje", e.getMessage(), "codigo", CuentaSinVerificarException.CODIGO));
+    }
+
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<Map<String, String>> inactivo(DisabledException e) {
         return error(HttpStatus.FORBIDDEN, e.getMessage());

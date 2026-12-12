@@ -3,6 +3,7 @@ package ec.edu.espe.alertaquito.service;
 import ec.edu.espe.alertaquito.config.AppProperties;
 import ec.edu.espe.alertaquito.exception.RecursoNoEncontradoException;
 import ec.edu.espe.alertaquito.exception.ReglaNegocioException;
+import ec.edu.espe.alertaquito.utils.LimpiadorMetadatos;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
@@ -42,8 +43,10 @@ public class AlmacenamientoService {
         }
         String nombre = UUID.randomUUID() + extension;
         try {
+            // Se quitan EXIF/GPS/XMP antes de guardar. La ubicacion del incidente va aparte, en el reporte.
+            byte[] limpio = LimpiadorMetadatos.limpiar(archivo.getBytes(), archivo.getContentType());
             Files.createDirectories(raiz);
-            archivo.transferTo(raiz.resolve(nombre));
+            Files.write(raiz.resolve(nombre), limpio);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar la evidencia", e);
         }

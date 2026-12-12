@@ -5,11 +5,14 @@ import ec.edu.espe.alertaquito.auth.dto.CambiarPasswordRequest;
 import ec.edu.espe.alertaquito.auth.dto.LoginRequest;
 import ec.edu.espe.alertaquito.auth.dto.OlvidePasswordRequest;
 import ec.edu.espe.alertaquito.auth.dto.RestablecerPasswordRequest;
+import ec.edu.espe.alertaquito.auth.dto.ReenviarCodigoRequest;
 import ec.edu.espe.alertaquito.auth.dto.RegistroCiudadanoRequest;
+import ec.edu.espe.alertaquito.auth.dto.VerificarCorreoRequest;
 import ec.edu.espe.alertaquito.auth.security.JwtService;
 import ec.edu.espe.alertaquito.auth.security.UsuarioAutenticado;
 import ec.edu.espe.alertaquito.service.RecuperacionPasswordService;
 import ec.edu.espe.alertaquito.service.UsuarioSeguridadService;
+import ec.edu.espe.alertaquito.service.VerificacionCuentaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -29,13 +32,16 @@ public class AuthController {
     private final JwtService jwtService;
     private final UsuarioSeguridadService usuariosSeguridad;
     private final RecuperacionPasswordService recuperacion;
+    private final VerificacionCuentaService verificacion;
 
     public AuthController(AuthenticationManager authenticationManager, JwtService jwtService,
-                          UsuarioSeguridadService usuariosSeguridad, RecuperacionPasswordService recuperacion) {
+                          UsuarioSeguridadService usuariosSeguridad, RecuperacionPasswordService recuperacion,
+                          VerificacionCuentaService verificacion) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.usuariosSeguridad = usuariosSeguridad;
         this.recuperacion = recuperacion;
+        this.verificacion = verificacion;
     }
 
     @PostMapping("/login")
@@ -48,9 +54,27 @@ public class AuthController {
     /** Autoregistro: solo crea ciudadanos. Funcionarios y administradores los crea el administrador. */
     @PostMapping("/registro")
     @ResponseStatus(HttpStatus.CREATED)
-    public void registrar(@Valid @RequestBody RegistroCiudadanoRequest req) {
-        usuariosSeguridad.crear(req.nombreCompleto(), req.cedula(), req.correo(), req.usuario(), req.password(),
-                UsuarioAutenticado.CIUDADANO, false, req.usuario());
+    public Map<String, String> registrar(@Valid @RequestBody RegistroCiudadanoRequest req) {
+        var creado = usuariosSeguridad.crear(req.nombreCompleto(), req.cedula(), req.correo(), req.usuario(),
+                req.password(), UsuarioAutenticado.CIUDADANO, false, false, req.usuario());
+        verificacion.iniciar(creado.getIdUsuario());
+        return Map.of("mensaje", "Cuenta creada. Le enviamos un código de 6 dígitos a su correo para activarla.");
+    }
+
+    /** Confirma el correo con el código de 6 dígitos. Después de esto ya puede iniciar sesión. */
+    @PostMapping("/verificar-correo")
+    public Map<String, String> verificarCorreo(@Valid @RequestBody VerificarCorreoRequest req) {
+        verificacion.verificar(req.usuario(), req.codigo());
+        return Map.of("mensaje", "Correo verificado. Ya puede iniciar sesión.");
+    }
+
+    /** "Reenviar código": siempre responde lo mismo, exista o no la cuenta. */
+    @PostMapping("/reenviar-codigo")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public Map<String, String> reenviarCodigo(@Valid @RequestBody ReenviarCodigoRequest req) {
+        verificacion.reenviar(req.usuario());
+        return Map.of("mensaje", "Si la cuenta está pendiente de verificar, enviamos un código nuevo a su correo. Vence en "
+                + VerificacionCuentaService.MINUTOS_VALIDEZ + " minutos.");
     }
 
     /** "Olvide mi contrasena": siempre responde lo mismo, exista o no la cuenta (no revela quien esta registrado). */

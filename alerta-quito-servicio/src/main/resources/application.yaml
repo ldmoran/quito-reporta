@@ -1,5 +1,8 @@
 server:
   port: ${PORT:8080}
+  # Detras de un proxy (Render) usar FORWARD_HEADERS=native para que la IP real del cliente llegue al
+  # limite de solicitudes. En local se deja en none.
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
 
 spring:
   application:
@@ -36,6 +39,15 @@ app:
     expiracion-minutos: ${JWT_EXPIRACION_MINUTOS:120}
   almacenamiento:
     directorio: ${DIRECTORIO_EVIDENCIAS:./evidencias}
+  # Limite de solicitudes (ventana deslizante en memoria). Ver LimiteSolicitudesFilter.
+  limites:
+    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:300}
+    cuentas-por-minuto: ${LIMITE_CUENTAS_POR_MINUTO:20}
+    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:10}
+  # Verificacion de la cuenta por correo (codigo de 6 digitos protegido con HMAC-SHA-256 + este secreto).
+  verificacion:
+    # Cambiar en cualquier ambiente real (minimo 32 caracteres). En Render: variable OTP_PEPPER.
+    pepper: ${OTP_PEPPER:solo-desarrollo-cambiar-en-produccion-32chars}
   cors:
     origenes-permitidos: ${CORS_ORIGENES:http://localhost:4200}
   correo:
