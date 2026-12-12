@@ -3,6 +3,7 @@ import { Component, Input, OnDestroy, OnInit, computed, inject, signal } from '@
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+import { AlertasService } from '../../core/alertas.service';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { COLOR_PRIORIDAD, ETIQUETA_ESTADO, SIGUIENTES_ESTADOS, etiquetaEstado } from '../../core/etiquetas';
@@ -16,6 +17,8 @@ interface Foto {
   tipo: string;
   url: SafeUrl;
 }
+
+const ABIERTOS: EstadoReporte[] = ['REGISTRADO', 'EN_REVISION', 'EN_ATENCION'];
 
 @Component({
   selector: 'app-reporte-detalle',
@@ -34,9 +37,9 @@ interface Foto {
       @if (detalle(); as d) {
         <div class="section-heading">
           <div>
-            <h4>{{ d.reporte.tipoIncidente }}</h4>
+            <h1>{{ d.reporte.tipoIncidente }}</h1>
             <p>
-              Reporte <strong>{{ d.reporte.codigo }}</strong> - enviado a {{ d.entidadNombre }} -
+              Reporte <strong>{{ d.reporte.codigo }}</strong> - derivado a {{ d.entidadNombre }} -
               {{ d.reporte.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }} - por {{ d.ciudadano }}
             </p>
           </div>
@@ -45,6 +48,86 @@ interface Foto {
             <app-estado-chip [estado]="d.reporte.estado" />
           </div>
         </div>
+
+        @if (d.reporte.sinRespuesta) {
+          <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="status">
+            <span>
+              <i class="fa fa-clock-o me-2" aria-hidden="true"></i>
+              @if (puedeGestionar()) {
+                <strong>Sin respuesta desde hace {{ d.reporte.horasEspera }} h.</strong> Nadie ha tomado este reporte.
+              } @else {
+                <strong>Todavía no lo ha tomado nadie ({{ d.reporte.horasEspera }} h).</strong> La atención no está garantizada.
+                Si es urgente, llame al 911.
+              }
+            </span>
+            @if (!puedeGestionar()) {
+              <a class="btn btn-danger btn-sm ms-auto" href="tel:911"><i class="fa fa-phone me-1" aria-hidden="true"></i>Llamar al 911</a>
+            }
+          </div>
+        }
+
+        @if (puedeGestionar() && siguientes().length > 0) {
+          <section class="panel-accion" aria-labelledby="titulo-atender">
+            <h2 id="titulo-atender" class="subtitulo-panel">Atender reporte</h2>
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label class="form-label" for="nuevoEstado">Nuevo estado</label>
+                <select id="nuevoEstado" class="form-select" [(ngModel)]="nuevoEstado">
+                  <option value="" disabled>Seleccione...</option>
+                  @for (e of siguientes(); track e) {
+                    <option [value]="e">{{ etiquetas[e] }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-md-8">
+                <label class="form-label" for="comentario">
+                  Comentario
+                  @if (nuevoEstado === 'RECHAZADO') {
+                    <span class="requerido">(obligatorio: indique el motivo)</span>
+                  } @else {
+                    <span class="opcional">(opcional)</span>
+                  }
+                </label>
+                <input
+                  id="comentario"
+                  class="form-control"
+                  [(ngModel)]="comentario"
+                  maxlength="500"
+                  [attr.aria-invalid]="errorCampo() === 'comentario'"
+                />
+              </div>
+              @if (nuevoEstado === 'RESUELTO') {
+                <div class="col-12">
+                  <label class="form-label" for="fotoResolucion">Foto de la solución <span class="requerido">(obligatoria)</span></label>
+                  <input
+                    id="fotoResolucion"
+                    class="form-control"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    [attr.aria-invalid]="errorCampo() === 'foto'"
+                    (change)="elegirFoto($event)"
+                  />
+                </div>
+              }
+            </div>
+            @if (error()) {
+              <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error() }}</div>
+            }
+            <div class="mt-3">
+              <button
+                class="btn btn-lg"
+                [class.btn-primary]="nuevoEstado !== 'RECHAZADO'"
+                [class.btn-danger]="nuevoEstado === 'RECHAZADO'"
+                type="button"
+                (click)="guardar()"
+                [disabled]="!nuevoEstado || guardando()"
+              >
+                <i class="fa fa-save me-2" aria-hidden="true"></i>
+                {{ guardando() ? 'Guardando...' : nuevoEstado === 'RECHAZADO' ? 'Rechazar reporte' : 'Actualizar estado' }}
+              </button>
+            </div>
+          </section>
+        }
 
         @if (d.reporte.descripcion) {
           <p>{{ d.reporte.descripcion }}</p>
@@ -57,8 +140,14 @@ interface Foto {
         </p>
         <app-mapa [puntos]="punto()" altura="230px" />
 
-        @if (fotos().length > 0) {
-          <h4 class="subtitulo">Evidencias</h4>
+        @if (fotos().length > 0 || fotosFallidas() > 0) {
+          <h2 class="subtitulo">Evidencias</h2>
+          @if (fotosFallidas() > 0) {
+            <p class="text-muted small" role="status">
+              <i class="fa fa-exclamation-circle me-1" aria-hidden="true"></i>
+              {{ fotosFallidas() === 1 ? 'Una foto no se pudo cargar.' : fotosFallidas() + ' fotos no se pudieron cargar.' }}
+            </p>
+          }
           <div class="fotos">
             @for (f of fotos(); track f.id) {
               <figure>
@@ -69,7 +158,34 @@ interface Foto {
           </div>
         }
 
-        <h4 class="subtitulo">Seguimiento</h4>
+        @if (puedeAdjuntar()) {
+          <section class="panel-adjuntar" aria-labelledby="titulo-adjuntar">
+            <h2 id="titulo-adjuntar" class="subtitulo-panel">Adjuntar la foto</h2>
+            <p class="small text-muted mb-2">
+              Este reporte se envió sin foto (se permite en emergencias). Si ya puede, agréguela: ayuda a quien lo atiende. Solo se
+              puede subir una vez.
+            </p>
+            <div class="input-group">
+              <input
+                id="fotoTardia"
+                class="form-control"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                aria-label="Foto del incidente"
+                (change)="elegirFotoTardia($event)"
+              />
+              <button class="btn btn-primary" type="button" (click)="adjuntar()" [disabled]="!fotoTardia || subiendo()">
+                <i class="fa fa-upload me-1" aria-hidden="true"></i>{{ subiendo() ? 'Subiendo...' : 'Adjuntar' }}
+              </button>
+            </div>
+            @if (errorAdjuntar()) {
+              <div class="alert alert-danger mt-2 mb-0" role="alert">{{ errorAdjuntar() }}</div>
+            }
+          </section>
+        }
+
+        <h2 class="subtitulo">Seguimiento</h2>
         <ol class="linea-tiempo">
           @for (h of d.historial; track $index) {
             <li>
@@ -81,40 +197,9 @@ interface Foto {
             </li>
           }
         </ol>
-
-        @if (puedeGestionar() && siguientes().length > 0) {
-          <h4 class="subtitulo">Atender reporte</h4>
-          <div class="row g-3">
-            <div class="col-md-4">
-              <label class="form-label" for="nuevoEstado">Nuevo estado</label>
-              <select id="nuevoEstado" class="form-select" [(ngModel)]="nuevoEstado">
-                <option value="" disabled>Seleccione...</option>
-                @for (e of siguientes(); track e) {
-                  <option [value]="e">{{ etiquetas[e] }}</option>
-                }
-              </select>
-            </div>
-            <div class="col-md-8">
-              <label class="form-label" for="comentario">Comentario (opcional)</label>
-              <input id="comentario" class="form-control" [(ngModel)]="comentario" maxlength="500" />
-            </div>
-            @if (nuevoEstado === 'RESUELTO') {
-              <div class="col-12">
-                <label class="form-label" for="fotoResolucion">Foto de la solución (obligatoria)</label>
-                <input id="fotoResolucion" class="form-control" type="file" accept="image/jpeg,image/png,image/webp" (change)="elegirFoto($event)" />
-              </div>
-            }
-          </div>
-          @if (error()) {
-            <div class="alert alert-danger mt-3 mb-0" role="alert">{{ error() }}</div>
-          }
-          <div class="mt-3">
-            <button class="btn btn-primary" type="button" (click)="guardar()" [disabled]="!nuevoEstado || guardando()">
-              <i class="fa fa-save me-2" aria-hidden="true"></i>
-              {{ guardando() ? 'Guardando...' : 'Actualizar estado' }}
-            </button>
-          </div>
-        }
+        <p class="small text-muted mb-0">
+          La derivación a la entidad y su atención son simuladas en este sistema: no se despachan equipos reales.
+        </p>
       }
     </div>
   `,
@@ -125,17 +210,23 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
 
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiService);
+  private readonly alertas = inject(AlertasService);
   private readonly sanitizer = inject(DomSanitizer);
 
   readonly detalle = signal<ReporteDetalle | null>(null);
   readonly fotos = signal<Foto[]>([]);
   readonly error = signal('');
+  readonly errorCampo = signal<'comentario' | 'foto' | ''>('');
   readonly guardando = signal(false);
+  readonly subiendo = signal(false);
+  readonly fotosFallidas = signal(0);
+  readonly errorAdjuntar = signal('');
   readonly etiquetas = ETIQUETA_ESTADO;
   readonly etiqueta = etiquetaEstado;
 
   nuevoEstado: EstadoReporte | '' = '';
   comentario = '';
+  fotoTardia: File | null = null;
   private fotoResolucion: File | null = null;
   private urls: string[] = [];
 
@@ -143,6 +234,16 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
   readonly siguientes = computed<EstadoReporte[]>(() => {
     const d = this.detalle();
     return d ? SIGUIENTES_ESTADOS[d.reporte.estado] : [];
+  });
+  /** Solo quien envió el reporte, mientras siga abierto y no tenga la foto del reporte. */
+  readonly puedeAdjuntar = computed(() => {
+    const d = this.detalle();
+    return (
+      !!d &&
+      this.auth.tienePerfil('CIUDAD') &&
+      ABIERTOS.includes(d.reporte.estado) &&
+      !d.evidencias.some((e) => e.tipo === 'CREACION')
+    );
   });
   readonly punto = computed<PuntoMapa[]>(() => {
     const r = this.detalle()?.reporte;
@@ -163,14 +264,54 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
     this.fotoResolucion = (evento.target as HTMLInputElement).files?.[0] ?? null;
   }
 
-  guardar(): void {
+  elegirFotoTardia(evento: Event): void {
+    this.fotoTardia = (evento.target as HTMLInputElement).files?.[0] ?? null;
+    this.errorAdjuntar.set('');
+  }
+
+  adjuntar(): void {
+    if (!this.fotoTardia) return;
+    this.subiendo.set(true);
+    this.errorAdjuntar.set('');
+    this.api.adjuntarFoto(Number(this.id), this.fotoTardia).subscribe({
+      next: (d) => {
+        this.fotoTardia = null;
+        this.subiendo.set(false);
+        this.mostrar(d);
+        this.alertas.exito('Foto adjuntada');
+      },
+      error: (e) => {
+        this.errorAdjuntar.set(mensajeDeError(e));
+        this.subiendo.set(false);
+      },
+    });
+  }
+
+  async guardar(): Promise<void> {
     if (!this.nuevoEstado) return;
+    this.error.set('');
+    this.errorCampo.set('');
+    if (this.nuevoEstado === 'RECHAZADO' && !this.comentario.trim()) {
+      this.errorCampo.set('comentario');
+      this.error.set('Para rechazar el reporte escriba el motivo en el comentario.');
+      return;
+    }
     if (this.nuevoEstado === 'RESUELTO' && !this.fotoResolucion) {
+      this.errorCampo.set('foto');
       this.error.set('Para resolver el reporte debe subir la foto de la solución.');
       return;
     }
+    // Rechazar es definitivo: no se puede reabrir. Se pide confirmar antes.
+    if (this.nuevoEstado === 'RECHAZADO') {
+      const seguro = await this.alertas.confirmar({
+        titulo: '¿Rechazar este reporte?',
+        texto: 'Es definitivo: un reporte rechazado no se puede reabrir. El ciudadano verá el motivo que escribió.',
+        boton: 'Sí, rechazar',
+        peligro: true,
+      });
+      if (!seguro) return;
+    }
     this.guardando.set(true);
-    this.error.set('');
     this.api.cambiarEstado(Number(this.id), this.nuevoEstado, this.comentario.trim(), this.fotoResolucion).subscribe({
       next: (d) => {
         this.nuevoEstado = '';
@@ -178,6 +319,7 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
         this.fotoResolucion = null;
         this.guardando.set(false);
         this.mostrar(d);
+        this.alertas.exito('Estado actualizado');
       },
       error: (e) => {
         this.error.set(mensajeDeError(e));
@@ -197,6 +339,7 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
     this.detalle.set(d);
     this.liberarUrls();
     this.fotos.set([]);
+    this.fotosFallidas.set(0);
     for (const ev of d.evidencias) {
       this.api.archivoEvidencia(d.reporte.id, ev.id).subscribe({
         next: (blob) => {
@@ -204,6 +347,7 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
           this.urls.push(url);
           this.fotos.update((f) => [...f, { id: ev.id, tipo: ev.tipo, url: this.sanitizer.bypassSecurityTrustUrl(url) }]);
         },
+        error: () => this.fotosFallidas.update((n) => n + 1),
       });
     }
   }

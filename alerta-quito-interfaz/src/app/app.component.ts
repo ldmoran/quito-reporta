@@ -43,7 +43,7 @@ const CLAVE_MENU = 'alerta-quito.menu-oculto';
           <aside class="sidebar" [class.oculta]="menuOculto()" aria-label="Menú principal">
             <div class="sidebar-container">
               <div class="sidebar-brand">
-                <div class="brand-title">{{ marca.tituloSistema }}</div>
+                <div class="brand-title d-lg-none">{{ marca.tituloSistema }}</div>
                 <div class="brand-subtitle">{{ marca.version }}</div>
               </div>
 
@@ -117,7 +117,7 @@ const CLAVE_MENU = 'alerta-quito.menu-oculto';
                     </li>
                   }
                 }
-                <li>
+                <li class="sidebar-aparte">
                   <a class="sidebar-link" routerLink="/cambiar-password" routerLinkActive="active" (click)="cerrarEnMovil()">
                     <i class="fa fa-lock" aria-hidden="true"></i><span>Cambiar contraseña</span>
                   </a>
@@ -126,11 +126,11 @@ const CLAVE_MENU = 'alerta-quito.menu-oculto';
             </div>
           </aside>
 
-          <div class="content-area">
+          <main class="content-area" id="contenido">
             <div class="content-wrapper">
               <router-outlet />
             </div>
-          </div>
+          </main>
         </div>
       </div>
     } @else {

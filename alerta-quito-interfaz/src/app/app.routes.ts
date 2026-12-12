@@ -6,6 +6,7 @@ import { EstadisticasComponent } from './pages/admin/estadisticas.component';
 import { FuncionariosComponent } from './pages/admin/funcionarios.component';
 import { TiposIncidenteComponent } from './pages/admin/tipos-incidente.component';
 import { UsuariosComponent } from './pages/admin/usuarios.component';
+import { VerificarCuentaComponent } from './pages/verificar-cuenta/verificar-cuenta.component';
 import { OlvidePasswordComponent } from './pages/olvide-password/olvide-password.component';
 import { RestablecerPasswordComponent } from './pages/restablecer-password/restablecer-password.component';
 import { BandejaComponent } from './pages/bandeja/bandeja.component';
@@ -20,6 +21,12 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [soloInvitadoGuard], title: 'Iniciar sesión · Alerta Quito' },
   { path: 'olvide-password', component: OlvidePasswordComponent, canActivate: [soloInvitadoGuard], title: 'Recuperar contraseña · Alerta Quito' },
   { path: 'restablecer', component: RestablecerPasswordComponent, title: 'Nueva contraseña · Alerta Quito' },
+  {
+    path: 'verificar-cuenta',
+    component: VerificarCuentaComponent,
+    canActivate: [soloInvitadoGuard],
+    title: 'Verificar cuenta · Alerta Quito',
+  },
   { path: 'registro', component: RegistroComponent, canActivate: [soloInvitadoGuard], title: 'Crear cuenta · Alerta Quito' },
   {
     path: 'cambiar-password',

@@ -14,6 +14,17 @@ const CON_HISTORIAL: Record<string, string[]> = {
   SEGURIDAD: ['USUARIO', 'PERFIL'],
 };
 
+/** Nombres en lenguaje de persona para las tablas de la base (solo para mostrar; el filtro sigue usando el nombre real). */
+const NOMBRE_TABLA: Record<string, string> = {
+  ENTIDAD: 'Entidad',
+  TIPO_INCIDENTE: 'Tipo de incidente',
+  FUNCIONARIO: 'Funcionario',
+  USUARIO: 'Usuario (cuenta)',
+  PERFIL: 'Perfil',
+  USUARIO_PERFIL: 'Perfil de un usuario',
+  REPORTE: 'Reporte',
+};
+
 const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: 'Edición', DELETE: 'Eliminación' };
 
 /**
@@ -28,7 +39,7 @@ const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: '
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Auditoría</h4>
+          <h1>Auditoría</h1>
           <p>Quién creó, editó o dio de baja cada registro del sistema, en las bases de negocio y de seguridad.</p>
         </div>
       </div>
@@ -39,7 +50,7 @@ const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: '
           <select id="a-tabla" name="tabla" class="form-select" [(ngModel)]="tabla">
             <option value="">Todas</option>
             @for (t of tablas(); track t) {
-              <option [value]="t">{{ t }}</option>
+              <option [value]="t">{{ nombreTabla(t) }}</option>
             }
           </select>
         </div>
@@ -70,23 +81,24 @@ const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: '
         <table class="table align-middle tabla-apilada">
           <thead>
             <tr>
-              <th>Fecha</th>
-              <th>Base</th>
-              <th>Tabla</th>
-              <th>Registro</th>
-              <th>Acción</th>
-              <th>Usuario</th>
-              <th>Comentario</th>
-              <th></th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Qué se tocó</th>
+              <th scope="col">Acción</th>
+              <th scope="col">Usuario</th>
+              <th scope="col">Comentario</th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>
             @for (f of pagina()?.items ?? []; track f.origen + f.id) {
               <tr>
                 <td data-label="Fecha">{{ f.fecha | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
-                <td data-label="Base">{{ f.origen === 'NEGOCIO' ? 'Negocio' : 'Seguridad' }}</td>
-                <td data-label="Tabla">{{ f.tabla }}</td>
-                <td data-label="Registro">{{ f.idRegistro }}</td>
+                <td data-label="Qué se tocó">
+                  <span>
+                    <strong>{{ nombreTabla(f.tabla) }}</strong><br />
+                    <small class="text-muted">Registro {{ f.idRegistro }} - base de {{ f.origen === 'NEGOCIO' ? 'negocio' : 'seguridad' }}</small>
+                  </span>
+                </td>
                 <td data-label="Acción">
                   <span [class]="'etiqueta accion-' + f.accion">{{ etiquetaAccion(f.accion) }}</span>
                 </td>
@@ -102,7 +114,7 @@ const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: '
               </tr>
             } @empty {
               <tr>
-                <td colspan="8" class="text-center text-muted py-4">No hay movimientos que coincidan con el filtro.</td>
+                <td colspan="6" class="text-center text-muted py-4">No hay movimientos que coincidan con el filtro.</td>
               </tr>
             }
           </tbody>
@@ -161,6 +173,10 @@ export class AuditoriaComponent implements OnInit {
 
   paginas(total: number): number[] {
     return Array.from({ length: total }, (_, i) => i);
+  }
+
+  nombreTabla(tabla: string): string {
+    return NOMBRE_TABLA[tabla] ?? tabla;
   }
 
   etiquetaAccion(accion: string): string {

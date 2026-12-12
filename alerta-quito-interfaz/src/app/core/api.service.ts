@@ -21,7 +21,9 @@ import {
   NuevoReporte,
   ReporteDetalle,
   ReporteResumen,
+  ReportesCercanos,
   TipoIncidente,
+  UsuarioAdmin,
 } from './modelos';
 
 @Injectable({ providedIn: 'root' })
@@ -37,11 +39,25 @@ export class ApiService {
     return this.http.get<Entidad[]>(`${this.base}/entidades`);
   }
 
-  crearReporte(datos: NuevoReporte, foto: File): Observable<ReporteDetalle> {
+  /** La foto es obligatoria salvo en las emergencias, donde se puede enviar sin ella y adjuntarla después. */
+  crearReporte(datos: NuevoReporte, foto: File | null): Observable<ReporteDetalle> {
     const form = new FormData();
     form.append('datos', new Blob([JSON.stringify(datos)], { type: 'application/json' }));
-    form.append('foto', foto);
+    if (foto) form.append('foto', foto);
     return this.http.post<ReporteDetalle>(`${this.base}/reportes`, form);
+  }
+
+  /** El ciudadano adjunta la foto de una emergencia que envió sin ella. */
+  adjuntarFoto(idReporte: number, foto: File): Observable<ReporteDetalle> {
+    const form = new FormData();
+    form.append('foto', foto);
+    return this.http.post<ReporteDetalle>(`${this.base}/reportes/${idReporte}/foto`, form);
+  }
+
+  /** Posibles duplicados: reportes abiertos del mismo tipo muy cerca del punto. */
+  reportesCercanos(idTipoIncidente: number, latitud: number, longitud: number): Observable<ReportesCercanos> {
+    const params = new HttpParams().set('idTipoIncidente', idTipoIncidente).set('latitud', latitud).set('longitud', longitud);
+    return this.http.get<ReportesCercanos>(`${this.base}/reportes/cercanos`, { params });
   }
 
   misReportes(): Observable<ReporteResumen[]> {
@@ -70,6 +86,11 @@ export class ApiService {
     return this.http.get(`${this.base}/reportes/${idReporte}/evidencias/${idEvidencia}/archivo`, {
       responseType: 'blob',
     });
+  }
+
+  /** Buscador de usuarios del administrador (por usuario, nombre o correo). */
+  usuariosAdmin(q: string): Observable<UsuarioAdmin[]> {
+    return this.http.get<UsuarioAdmin[]>(`${this.base}/admin/usuarios`, { params: new HttpParams().set('q', q) });
   }
 
   funcionarios(): Observable<Funcionario[]> {

@@ -19,14 +19,23 @@ const CADA_MS = 15_000;
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Mis reportes</h4>
-          <p>Seguimiento del estado de los incidentes que usted reportó. Se actualiza automáticamente.</p>
+          <h1>Mis reportes</h1>
+          <p>Aquí ve en qué estado va cada incidente que reportó. Se actualiza solo.</p>
         </div>
-        <a class="btn btn-primary btn-sm" routerLink="/nuevo-reporte">
-          <i class="fa fa-plus-circle me-1" aria-hidden="true"></i> Nuevo reporte
+        <a class="btn btn-primary btn-lg" routerLink="/nuevo-reporte">
+          <i class="fa fa-plus-circle me-2" aria-hidden="true"></i>Reportar un incidente
         </a>
       </div>
 
+      @if (haySinRespuesta()) {
+        <div class="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2" role="status">
+          <span>
+            <i class="fa fa-clock-o me-2" aria-hidden="true"></i>Algún reporte todavía no lo ha tomado nadie. La atención no está
+            garantizada: si es urgente, llame al 911.
+          </span>
+          <a class="btn btn-danger btn-sm ms-auto" href="tel:911"><i class="fa fa-phone me-1" aria-hidden="true"></i>Llamar al 911</a>
+        </div>
+      }
       @for (aviso of avisos(); track aviso) {
         <div class="alert alert-info py-2" role="status">
           <i class="fa fa-info-circle me-2" aria-hidden="true"></i>{{ aviso }}
@@ -37,7 +46,11 @@ const CADA_MS = 15_000;
       }
 
       @if (cargado() && reportes().length === 0) {
-        <p class="text-muted mb-0">Aún no ha enviado reportes.</p>
+        <div class="estado-vacio">
+          <i class="fa fa-list-alt" aria-hidden="true"></i>
+          <p class="mb-1"><strong>Todavía no ha enviado reportes.</strong></p>
+          <p class="text-muted mb-0">Cuando reporte un incidente, aparecerá aquí con su estado y el mapa.</p>
+        </div>
       }
 
       @if (reportes().length > 0) {
@@ -51,6 +64,9 @@ const CADA_MS = 15_000;
                   <strong>{{ r.tipoIncidente }}</strong>
                   <small>{{ r.codigo }} - {{ r.fechaCreacion | date: 'dd/MM/yyyy HH:mm' }} - {{ r.entidad }}</small>
                 </span>
+                @if (r.sinRespuesta) {
+                  <span class="etiqueta alerta-espera" title="Todavía no lo toma nadie">Sin respuesta · {{ r.horasEspera }} h</span>
+                }
                 <app-estado-chip [estado]="r.estado" />
               </a>
             </li>
@@ -69,6 +85,7 @@ export class MisReportesComponent implements OnInit, OnDestroy {
   readonly error = signal('');
   readonly avisos = signal<string[]>([]);
   readonly icono = iconoTipo;
+  readonly haySinRespuesta = computed(() => this.reportes().some((r) => r.sinRespuesta));
 
   readonly puntos = computed<PuntoMapa[]>(() =>
     this.reportes().map((r) => ({

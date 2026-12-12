@@ -20,7 +20,7 @@ function coinciden(control: AbstractControl): ValidationErrors | null {
     <div class="dashboard-section" style="max-width: 560px">
       <div class="section-heading">
         <div>
-          <h4>Cambiar contraseña</h4>
+          <h1>Cambiar contraseña</h1>
           <p>Elija una contraseña nueva que cumpla los requisitos.</p>
         </div>
       </div>

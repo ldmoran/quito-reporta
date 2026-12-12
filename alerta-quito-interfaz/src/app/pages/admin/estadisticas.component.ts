@@ -11,7 +11,7 @@ import { Estadisticas } from '../../core/modelos';
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Estadísticas</h4>
+          <h1>Estadísticas</h1>
           <p>Resumen de los reportes recibidos.</p>
         </div>
       </div>
@@ -20,8 +20,18 @@ import { Estadisticas } from '../../core/modelos';
         <div class="alert alert-danger" role="alert">{{ error() }}</div>
       }
       @if (datos(); as s) {
-        <h4 class="subtitulo">Total de reportes: {{ s.total }}</h4>
-        <h5 class="mt-3">Por estado</h5>
+        <dl class="resumen-envio resumen-estadisticas">
+          <dt>Total de reportes</dt>
+          <dd>{{ s.total }}</dd>
+          <dt>Sin respuesta</dt>
+          <dd [class.texto-alerta]="s.sinRespuesta > 0">
+            {{ s.sinRespuesta }}
+            <small class="text-muted">
+              reportes que nadie ha tomado pasado el plazo (1 h en emergencias, 24 h en el resto)
+            </small>
+          </dd>
+        </dl>
+        <h2 class="subtitulo-barras">Por estado</h2>
         @for (fila of porEstado(); track fila.nombre) {
           <div class="fila-barra">
             <span>{{ fila.nombre }}</span>
@@ -31,7 +41,7 @@ import { Estadisticas } from '../../core/modelos';
         } @empty {
           <p class="text-muted">Aún no hay reportes.</p>
         }
-        <h5 class="mt-4">Por tipo de incidente</h5>
+        <h2 class="subtitulo-barras mt-4">Por tipo de incidente</h2>
         @for (fila of porTipo(); track fila.nombre) {
           <div class="fila-barra">
             <span>{{ fila.nombre }}</span>

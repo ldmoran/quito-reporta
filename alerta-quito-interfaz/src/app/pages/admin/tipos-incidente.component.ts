@@ -22,7 +22,7 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
     <div class="dashboard-section">
       <div class="section-heading">
         <div>
-          <h4>Tipos de incidente</h4>
+          <h1>Tipos de incidente</h1>
           <p>Lo que el ciudadano puede reportar, a qué entidad se deriva y con qué prioridad. Nada se borra: se desactivan.</p>
         </div>
         <button type="button" class="btn btn-primary btn-sm" (click)="nuevo()">
@@ -62,13 +62,13 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
         <table class="table align-middle tabla-apilada">
           <thead>
             <tr>
-              <th>Tipo</th>
-              <th>Entidad</th>
-              <th>Prioridad</th>
-              <th>Emergencia</th>
-              <th>Reportes</th>
-              <th>Estado</th>
-              <th></th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Entidad</th>
+              <th scope="col">Prioridad</th>
+              <th scope="col">Emergencia</th>
+              <th scope="col">Reportes</th>
+              <th scope="col">Estado</th>
+              <th scope="col"></th>
             </tr>
           </thead>
           <tbody>
@@ -79,7 +79,11 @@ type FiltroEstado = 'TODOS' | 'A' | 'I';
                 <td data-label="Prioridad"><app-prioridad-chip [prioridad]="t.prioridadBase" /></td>
                 <td data-label="Emergencia">{{ t.esEmergencia ? 'Sí' : 'No' }}</td>
                 <td data-label="Reportes">{{ t.reportes }}</td>
-                <td data-label="Estado">{{ t.estado === 'A' ? 'Activo' : 'Inactivo' }}</td>
+                <td data-label="Estado">
+                  <span class="etiqueta" [class.estado-RESUELTO]="t.estado === 'A'" [class.estado-RECHAZADO]="t.estado !== 'A'">
+                    {{ t.estado === 'A' ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
                 <td class="text-end text-nowrap acciones-fila">
                   <button type="button" class="btn btn-secondary btn-sm me-1" (click)="editar(t)">
                     <i class="fa fa-pencil me-1" aria-hidden="true"></i>Editar
