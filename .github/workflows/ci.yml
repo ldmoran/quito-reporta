@@ -30,6 +30,10 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: maven
+      # Docker 29 exige clientes con API 1.44 o mayor; Testcontainers 1.x usa 1.32 y falla con
+      # "Could not find a valid Docker environment". Se fija el API del cliente.
+      - name: Fijar la version del API de Docker para Testcontainers
+        run: echo "api.version=1.44" > ~/.docker-java.properties
       # verify = pruebas unitarias (surefire) + integracion con Testcontainers (failsafe).
       # El runner trae Docker, asi que levanta dos Postgres reales con los reset_*.sql.
       - name: Compilar y probar
