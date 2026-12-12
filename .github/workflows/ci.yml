@@ -34,6 +34,17 @@ jobs:
       # El runner trae Docker, asi que levanta dos Postgres reales con los reset_*.sql.
       - name: Compilar y probar
         run: mvn -B verify
+      - name: Mostrar el detalle de las pruebas que fallaron
+        if: failure()
+        run: |
+          for f in target/failsafe-reports/*.txt target/surefire-reports/*.txt; do
+            if grep -q -E "FAILURE|ERROR" "$f" 2>/dev/null; then
+              echo "=================== $f"
+              head -c 6000 "$f"
+            fi
+          done
+          echo "=================== causas (primeras)"
+          grep -h -m3 -E "Caused by|ExceptionInInitializerError|Could not find a valid Docker|Container startup failed" target/failsafe-reports/*.txt 2>/dev/null | head -12
       - name: Subir reportes de pruebas
         if: failure()
         uses: actions/upload-artifact@v4
