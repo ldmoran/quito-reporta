@@ -2,13 +2,14 @@ import { Component, HostListener, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth.service';
 import { MARCA } from './core/marca';
+import { AsistenteComponent } from './shared/asistente.component';
 
 const CLAVE_MENU = 'alerta-quito.menu-oculto';
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, AsistenteComponent],
   template: `
     @if (auth.sesion(); as s) {
       <div class="layout-container">
@@ -132,6 +133,7 @@ const CLAVE_MENU = 'alerta-quito.menu-oculto';
             </div>
           </main>
         </div>
+        <app-asistente />
       </div>
     } @else {
       <router-outlet />

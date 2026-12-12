@@ -12,4 +12,6 @@ COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist/alerta-quito-interfaz/browser /usr/share/nginx/html
 # En compose el API se llama "servicio"; en otro entorno se cambia con API_UPSTREAM.
 ENV API_UPSTREAM=http://servicio:8080
+# El asistente de ayuda (la barra final es necesaria: quita el prefijo /chatbot/).
+ENV CHATBOT_UPSTREAM=http://chatbot:8000/
 EXPOSE 80

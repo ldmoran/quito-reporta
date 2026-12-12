@@ -170,6 +170,22 @@ clave y reinicie con `docker compose up -d`. El detalle paso a paso está dentro
 Con `CORREO_HABILITADO=false` no se envía nada: el administrador ve la clave temporal en pantalla y entrega el enlace
 de recuperación por otro medio.
 
+## Asistente de ayuda (microservicio en Python)
+
+`alerta-quito-chatbot/` es un servicio aparte (FastAPI, Python 3.12) que responde preguntas frecuentes del sistema: cómo reportar,
+emergencias y el 911, la foto, la ubicación, los estados, la cuenta y la contraseña. Es el segundo lenguaje de la arquitectura de
+microservicios (los demás van en Java).
+
+- **Sin IA de pago, sin base de datos y sin estado:** busca por reglas en una base de conocimiento (`app/conocimiento.py`) y no
+  guarda ni registra lo que escribe la persona.
+- **Ante peligro inmediato** ("me están asaltando", "hay un incendio"...) responde primero con el 911 y muestra el botón de llamar.
+- **API:** `GET /salud`, `GET /api/chatbot/inicio`, `GET /api/chatbot/temas`, `POST /api/chatbot/preguntar` (`{"mensaje": "..."}`, hasta 500 caracteres).
+- **En la web:** botón flotante «Ayuda» en todas las pantallas internas. nginx lo publica en `/chatbot/` (variable `CHATBOT_UPSTREAM`);
+  en desarrollo, `proxy.conf.json` lo envía a `localhost:8000`.
+- **Pruebas:** `cd alerta-quito-chatbot && python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt && .venv/Scripts/python -m pytest`.
+  Una de las pruebas obliga a que lo que dice el asistente coincida con las reglas reales (plazos, intentos, tamaños).
+- **Si cambia una regla del sistema**, hay que actualizar la respuesta del tema en `conocimiento.py` y su prueba.
+
 ## Atención a los comentarios de la docente
 
 Las devoluciones de las entregas (propuesta, tareas 1, 2, 4 y 5) están aplicadas así:

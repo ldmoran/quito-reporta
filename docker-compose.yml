@@ -4,6 +4,7 @@
 #
 #   Interfaz ........ http://localhost:4200
 #   API ............. http://localhost:8080/actuator/health
+#   Asistente ....... http://localhost:8000/salud   (microservicio en Python; la web lo usa en /chatbot/)
 #   Correos de prueba http://localhost:8025   (Mailpit: aqui "llegan" las claves temporales)
 #   Bases (DBeaver) . localhost:5432 -> alerta_quito
 #                     localhost:5433 -> alerta_quito_seguridad       usuario/clave: postgres / postgres
@@ -83,10 +84,18 @@ services:
     volumes:
       - evidencias:/datos/evidencias
 
+  # Microservicio 4: asistente de ayuda (Python). Sin base de datos y sin estado; la web lo usa en /chatbot/.
+  chatbot:
+    build: ./alerta-quito-chatbot
+    ports:
+      - "8000:8000"
+
   interfaz:
     build: ./alerta-quito-interfaz
     depends_on:
       servicio:
+        condition: service_healthy
+      chatbot:
         condition: service_healthy
     ports:
       - "4200:80"
