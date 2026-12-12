@@ -1,9 +1,16 @@
 name: CI
 
+# Ramas como en los laboratorios: desarrollo -> pruebas -> main. El CI corre en cada push a esas tres ramas y en
+# cada pull request hacia pruebas o main (las reglas de la rama exigen que estos jobs pasen antes de fusionar).
 on:
   push:
-    branches: [main]
+    branches: [main, desarrollo, pruebas]
   pull_request:
+    branches: [pruebas, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
