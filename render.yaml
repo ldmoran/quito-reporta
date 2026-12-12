@@ -44,7 +44,37 @@
 #       - key: URL_SISTEMA
 #         value: https://alerta-quito-interfaz.onrender.com
 #       - key: CORREO_HABILITADO
-#         value: "false"
+#         value: "true"
+#       # Secreto del codigo de verificacion de la cuenta (HMAC). Que Render lo genere.
+#       - key: OTP_PEPPER
+#         generateValue: true
+#       # Detras del proxy de Render, para que el limite de solicitudes use la IP real del cliente.
+#       - key: FORWARD_HEADERS
+#         value: native
+#       # SMTP real (Brevo o Gmail con clave de aplicacion NUEVA). sync: false = se escribe a mano en el panel.
+#       - key: SMTP_HOST
+#         sync: false
+#       - key: SMTP_PORT
+#         value: "587"
+#       - key: SMTP_AUTH
+#         value: "true"
+#       - key: SMTP_STARTTLS
+#         value: "true"
+#       - key: SMTP_USUARIO
+#         sync: false
+#       - key: SMTP_CLAVE
+#         sync: false
+#       - key: CORREO_REMITENTE
+#         sync: false
+#       # Las fotos se pierden en cada despliegue (disco efimero): para produccion montar un Disk o usar S3.
+#
+#   # Microservicio 4: asistente de ayuda (Python). Sin base de datos. Plan gratuito: se duerme a los 15 min.
+#   - type: web
+#     name: alerta-quito-chatbot
+#     runtime: docker
+#     dockerfilePath: ./alerta-quito-chatbot/Dockerfile
+#     dockerContext: ./alerta-quito-chatbot
+#     healthCheckPath: /salud
 #
 #   - type: web
 #     name: alerta-quito-interfaz
@@ -54,3 +84,6 @@
 #     envVars:
 #       - key: API_UPSTREAM
 #         value: https://alerta-quito-servicio.onrender.com
+#       # La barra final es necesaria: quita el prefijo /chatbot/ al reenviar.
+#       - key: CHATBOT_UPSTREAM
+#         value: https://alerta-quito-chatbot.onrender.com/
