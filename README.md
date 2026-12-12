@@ -181,8 +181,8 @@ microservicios (los demás van en Java).
 - **Ante peligro inmediato** ("me están asaltando", "hay un incendio"...) responde primero con el 911 y muestra el botón de llamar.
 - **API:** `GET /salud`, `GET /api/chatbot/inicio`, `GET /api/chatbot/temas`, `POST /api/chatbot/preguntar` (`{"mensaje": "..."}`, hasta 500 caracteres).
 - **En la web:** botón flotante «Ayuda» en todas las pantallas internas. nginx lo publica en `/chatbot/` (variable `CHATBOT_UPSTREAM`);
-  en desarrollo, `proxy.conf.json` lo envía a `localhost:8000`.
-- **Pruebas:** `cd alerta-quito-chatbot && python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt && .venv/Scripts/python -m pytest`.
+  en desarrollo, `proxy.conf.json` lo envía a `localhost:8001` (en Compose se publica en 8001 para no chocar con el Moodle de pruebas).
+- **Pruebas:** `cd alerta-quito-chatbot && python -m venv .venv && .venv/Scripts/pip install -r requirements-dev.txt && .venv/Scripts/python -m pytest`; para correrlo suelto: `.venv/Scripts/python -m uvicorn app.main:app --port 8001`.
   Una de las pruebas obliga a que lo que dice el asistente coincida con las reglas reales (plazos, intentos, tamaños).
 - **Si cambia una regla del sistema**, hay que actualizar la respuesta del tema en `conocimiento.py` y su prueba.
 

@@ -4,7 +4,7 @@
 #
 #   Interfaz ........ http://localhost:4200
 #   API ............. http://localhost:8080/actuator/health
-#   Asistente ....... http://localhost:8000/salud   (microservicio en Python; la web lo usa en /chatbot/)
+#   Asistente ....... http://localhost:8001/salud   (microservicio en Python; la web lo usa en /chatbot/)
 #   Correos de prueba http://localhost:8025   (Mailpit: aqui "llegan" las claves temporales)
 #   Bases (DBeaver) . localhost:5432 -> alerta_quito
 #                     localhost:5433 -> alerta_quito_seguridad       usuario/clave: postgres / postgres
@@ -88,7 +88,8 @@ services:
   chatbot:
     build: ./alerta-quito-chatbot
     ports:
-      - "8000:8000"
+      # En el equipo se publica en 8001 (el 8000 lo usa el Moodle de pruebas de la tesis). La web lo usa por dentro.
+      - "8001:8000"
 
   interfaz:
     build: ./alerta-quito-interfaz
