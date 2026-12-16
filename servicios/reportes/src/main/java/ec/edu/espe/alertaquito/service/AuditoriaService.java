@@ -55,8 +55,8 @@ public class AuditoriaService {
     public AuditoriaDTO.Pagina buscar(String tabla, String accion, String usuario, int pagina) {
         String filtroTabla = vacioANull(tabla);
         String filtroAccion = vacioANull(accion);
-        if (filtroAccion != null && !List.of("INSERT", "UPDATE", "DELETE").contains(filtroAccion)) {
-            throw new ReglaNegocioException("Accion invalida: use INSERT, UPDATE o DELETE.");
+        if (filtroAccion != null && !List.of("INSERT", "UPDATE", "DELETE", "ACCESO_DENEGADO").contains(filtroAccion)) {
+            throw new ReglaNegocioException("Accion invalida: use INSERT, UPDATE, DELETE o ACCESO_DENEGADO.");
         }
         String filtroUsuario = vacioANull(usuario) == null ? null : "%" + usuario.trim().replace("%", "") + "%";
 

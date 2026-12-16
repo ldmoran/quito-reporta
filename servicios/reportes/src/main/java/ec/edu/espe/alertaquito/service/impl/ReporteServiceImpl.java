@@ -9,7 +9,9 @@ import ec.edu.espe.alertaquito.entity.negocio.*;
 import ec.edu.espe.alertaquito.exception.RecursoNoEncontradoException;
 import ec.edu.espe.alertaquito.exception.ReglaNegocioException;
 import ec.edu.espe.alertaquito.repository.negocio.*;
+import ec.edu.espe.alertaquito.service.AccesosDenegados;
 import ec.edu.espe.alertaquito.service.AlmacenamientoService;
+import ec.edu.espe.alertaquito.service.IdentidadClient;
 import ec.edu.espe.alertaquito.service.AuditoriaSesionNegocio;
 import ec.edu.espe.alertaquito.service.ReporteService;
 import jakarta.persistence.EntityManager;
@@ -30,6 +32,8 @@ public class ReporteServiceImpl implements ReporteService {
     private static final List<EstadoReporte> ABIERTOS =
             List.of(EstadoReporte.REGISTRADO, EstadoReporte.EN_REVISION, EstadoReporte.EN_ATENCION);
     private static final int MAX_COMENTARIO = 500;
+    /** RF-26: a los 3 reportes rechazados como falsos la cuenta se suspende. */
+    static final int FALSOS_PARA_SUSPENDER = 3;
     /** ~0,0015 grados son unos 165 m: un cuadro, no un circulo exacto; basta para avisar de un posible duplicado. */
     private static final double RADIO_GRADOS = 0.0015;
     private static final int RADIO_METROS = 165;
@@ -46,11 +50,14 @@ public class ReporteServiceImpl implements ReporteService {
     private final FuncionarioRepository funcionarios;
     private final AlmacenamientoService almacenamiento;
     private final AuditoriaSesionNegocio auditoria;
+    private final AccesosDenegados accesosDenegados;
+    private final IdentidadClient identidad;
 
     public ReporteServiceImpl(ReporteRepository reportes, TipoIncidenteRepository tipos, UsuarioRepository usuarios,
                               EvidenciaRepository evidencias, HistorialEstadoRepository historial,
                               FuncionarioRepository funcionarios, AlmacenamientoService almacenamiento,
-                              AuditoriaSesionNegocio auditoria) {
+                              AuditoriaSesionNegocio auditoria, AccesosDenegados accesosDenegados,
+                              IdentidadClient identidad) {
         this.reportes = reportes;
         this.tipos = tipos;
         this.usuarios = usuarios;
@@ -59,6 +66,8 @@ public class ReporteServiceImpl implements ReporteService {
         this.funcionarios = funcionarios;
         this.almacenamiento = almacenamiento;
         this.auditoria = auditoria;
+        this.accesosDenegados = accesosDenegados;
+        this.identidad = identidad;
     }
 
     @Override
@@ -118,17 +127,37 @@ public class ReporteServiceImpl implements ReporteService {
 
     @Override
     public ReporteDetalleDTO cambiarEstado(Long idReporte, EstadoReporte nuevoEstado, String comentario,
+                                           String motivoRechazo, String codigoOriginal,
                                            MultipartFile foto, UsuarioAutenticado usuario) {
-        Funcionario f = funcionarioActivo(usuario);
+        Funcionario f = funcionarioActivo(usuario, idReporte);
         Reporte r = buscar(idReporte);
         if (!r.getTipoIncidente().getEntidad().getIdEntidad().equals(f.getEntidad().getIdEntidad())) {
-            throw new AccessDeniedException("El reporte pertenece a otra entidad.");
+            throw denegar(idReporte, usuario, "Intento de cambiar el estado de un reporte de otra entidad");
         }
         if (comentario != null && comentario.length() > MAX_COMENTARIO) {
             throw new ReglaNegocioException("El comentario no puede superar " + MAX_COMENTARIO + " caracteres.");
         }
         if (nuevoEstado == EstadoReporte.RECHAZADO && (comentario == null || comentario.isBlank())) {
             throw new ReglaNegocioException("Para rechazar un reporte debe indicar el motivo.");
+        }
+        String motivo = null;
+        if (nuevoEstado == EstadoReporte.RECHAZADO) {
+            motivo = motivoRechazo == null ? "" : motivoRechazo.trim().toUpperCase();
+            if (!motivo.equals("FALSO") && !motivo.equals("DUPLICADO")) {
+                throw new ReglaNegocioException("Indique si el reporte se rechaza por falso o por duplicado.");
+            }
+            if (motivo.equals("DUPLICADO")) {
+                if (codigoOriginal == null || codigoOriginal.isBlank()) {
+                    throw new ReglaNegocioException("Para rechazar un duplicado indique el código del reporte original.");
+                }
+                Reporte original = reportes.findByCodigo(codigoOriginal.trim().toUpperCase())
+                        .orElseThrow(() -> new ReglaNegocioException("No existe un reporte con el código " + codigoOriginal.trim() + "."));
+                if (original.getIdReporte().equals(r.getIdReporte())) {
+                    throw new ReglaNegocioException("El reporte original no puede ser el mismo reporte.");
+                }
+                r.setIdReporteOriginal(original.getIdReporte());
+            }
+            r.setMotivoRechazo(motivo);
         }
         if (nuevoEstado == EstadoReporte.RESUELTO && (foto == null || foto.isEmpty())) {
             throw new ReglaNegocioException("No se puede resolver un reporte sin foto de evidencia.");
@@ -145,6 +174,9 @@ public class ReporteServiceImpl implements ReporteService {
         r.setActualizadoPor(usuario.usuario());
         reportes.saveAndFlush(r);   // aqui actuan los triggers: transicion valida e historial
         em.refresh(r);              // relee fecha_actualizacion, que cambia por trigger
+        if ("FALSO".equals(motivo)) {
+            suspenderSiAcumulaFalsos(r);
+        }
         return armarDetalle(r);
     }
 
@@ -152,7 +184,7 @@ public class ReporteServiceImpl implements ReporteService {
     public ReporteDetalleDTO adjuntarFoto(Long idReporte, MultipartFile foto, UsuarioAutenticado usuario) {
         Reporte r = buscar(idReporte);
         if (!r.getCiudadano().getIdUsuario().equals(usuario.idUsuario())) {
-            throw new AccessDeniedException("Solo quien envio el reporte puede adjuntarle la foto.");
+            throw denegar(idReporte, usuario, "Intento de adjuntar una foto a un reporte ajeno");
         }
         if (foto == null || foto.isEmpty()) {
             throw new ReglaNegocioException("Seleccione la foto que desea adjuntar.");
@@ -208,8 +240,28 @@ public class ReporteServiceImpl implements ReporteService {
     }
 
     private Funcionario funcionarioActivo(UsuarioAutenticado usuario) {
+        return funcionarioActivo(usuario, null);
+    }
+
+    private Funcionario funcionarioActivo(UsuarioAutenticado usuario, Long idReporte) {
         return funcionarios.findByUsuarioIdUsuarioAndEstado(usuario.idUsuario(), "A")
-                .orElseThrow(() -> new AccessDeniedException("No es un funcionario activo."));
+                .orElseThrow(() -> idReporte == null ? new AccessDeniedException("No es un funcionario activo.")
+                        : denegar(idReporte, usuario, "Intento de atender un reporte sin ser un funcionario activo"));
+    }
+
+    /** RNF-08: todo acceso no autorizado a un reporte queda en la auditoria (con quien, cuando y a cual). */
+    private AccessDeniedException denegar(Long idReporte, UsuarioAutenticado usuario, String detalle) {
+        accesosDenegados.registrar(idReporte, usuario.usuario(), detalle);
+        return new AccessDeniedException(detalle);
+    }
+
+    /** RF-26: al tercer reporte rechazado como falso, identidad suspende la cuenta y avisa a los administradores. */
+    private void suspenderSiAcumulaFalsos(Reporte r) {
+        long falsos = reportes.countByCiudadanoIdUsuarioAndEstadoAndMotivoRechazo(
+                r.getCiudadano().getIdUsuario(), EstadoReporte.RECHAZADO, "FALSO");
+        if (falsos >= FALSOS_PARA_SUSPENDER) {
+            identidad.suspenderPorReportesFalsos(r.getCiudadano().getIdUsuarioSeguridad(), (int) falsos);
+        }
     }
 
     /** Dueño del reporte, funcionario de la entidad competente o administrador. */
@@ -226,7 +278,7 @@ public class ReporteServiceImpl implements ReporteService {
                 return;
             }
         }
-        throw new AccessDeniedException("No puede ver este reporte.");
+        throw denegar(r.getIdReporte(), usuario, "Intento de ver un reporte sin autorizacion");
     }
 
     private ReporteDetalleDTO armarDetalle(Reporte r) {

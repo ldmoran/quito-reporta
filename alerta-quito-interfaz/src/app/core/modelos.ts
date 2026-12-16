@@ -211,7 +211,7 @@ export interface FilaAuditoria {
   id: number;
   tabla: string;
   idRegistro: string | null;
-  accion: 'INSERT' | 'UPDATE' | 'DELETE';
+  accion: 'INSERT' | 'UPDATE' | 'DELETE' | 'ACCESO_DENEGADO';
   usuario: string | null;
   fecha: string;
   descripcion: string | null;

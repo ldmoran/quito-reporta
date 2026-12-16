@@ -51,6 +51,12 @@ public class Reporte {
 
     private String actualizadoPor;
 
+    /** FALSO o DUPLICADO; solo cuando el reporte esta RECHAZADO (RF-21). */
+    private String motivoRechazo;
+
+    /** Si es un duplicado: el reporte que ya existia. */
+    private Long idReporteOriginal;
+
     @Generated(event = EventType.INSERT)
     @Column(insertable = false, updatable = false)
     private LocalDateTime fechaCreacion;

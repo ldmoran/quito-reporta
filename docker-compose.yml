@@ -69,6 +69,7 @@ services:
       SEGURIDAD_DB_CLAVE: postgres
       JWT_SECRETO: ${JWT_SECRETO:-clave-solo-para-desarrollo-local-de-alerta-quito-2026}
       OTP_PEPPER: ${OTP_PEPPER:-solo-desarrollo-cambiar-en-produccion-32chars}
+      TOKEN_INTERNO: ${TOKEN_INTERNO:-solo-desarrollo-token-entre-servicios-cambiar-32}
       CORS_ORIGENES: http://localhost:4200
       LIMITE_GENERAL_POR_MINUTO: ${LIMITE_GENERAL_POR_MINUTO:-60}
       LIMITE_CUENTAS_POR_MINUTO: ${LIMITE_CUENTAS_POR_MINUTO:-20}
@@ -119,6 +120,7 @@ services:
       NEGOCIO_DB_USUARIO: postgres
       NEGOCIO_DB_CLAVE: postgres
       IDENTIDAD_URL: http://identidad:8080
+      TOKEN_INTERNO: ${TOKEN_INTERNO:-solo-desarrollo-token-entre-servicios-cambiar-32}
       JWT_SECRETO: ${JWT_SECRETO:-clave-solo-para-desarrollo-local-de-alerta-quito-2026}
       CORS_ORIGENES: http://localhost:4200
       LIMITE_GENERAL_POR_MINUTO: ${LIMITE_GENERAL_POR_MINUTO:-60}

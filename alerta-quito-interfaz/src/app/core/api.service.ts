@@ -73,10 +73,21 @@ export class ApiService {
     return this.http.get<ReporteDetalle>(`${this.base}/reportes/${id}`);
   }
 
-  cambiarEstado(id: number, estado: EstadoReporte, comentario: string, foto: File | null): Observable<ReporteDetalle> {
+  /** Al RECHAZAR también viajan el tipo (FALSO o DUPLICADO) y, si es duplicado, el código del reporte original. */
+  cambiarEstado(
+    id: number,
+    estado: EstadoReporte,
+    comentario: string,
+    foto: File | null,
+    rechazo?: { motivo: 'FALSO' | 'DUPLICADO'; codigoOriginal?: string },
+  ): Observable<ReporteDetalle> {
     const form = new FormData();
     form.append('estado', estado);
     if (comentario) form.append('comentario', comentario);
+    if (rechazo) {
+      form.append('motivo', rechazo.motivo);
+      if (rechazo.codigoOriginal) form.append('codigoOriginal', rechazo.codigoOriginal);
+    }
     if (foto) form.append('foto', foto);
     return this.http.post<ReporteDetalle>(`${this.base}/reportes/${id}/estado`, form);
   }

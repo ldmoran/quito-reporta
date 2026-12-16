@@ -60,6 +60,16 @@ public final class PlantillaCorreo {
         return pagina("Sus credenciales de acceso", cuerpo);
     }
 
+    public static String suspension(String nombreAdmin, String urlSistema, String usuario, String nombreUsuario, int falsos) {
+        String cuerpo = parrafo("Hola " + esc(nombreAdmin) + ",")
+                + parrafo("La cuenta de <b>" + esc(nombreUsuario) + "</b> (usuario " + esc(usuario) + ") se suspendió "
+                + "automáticamente porque acumula " + falsos + " reportes rechazados como falsos.")
+                + parrafo("Revísela en Administración &gt; Usuarios. Si corresponde, puede desbloquearla desde ahí.")
+                + boton("Ir al sistema", urlSistema)
+                + pequeno("Este aviso lo envía el sistema; no responda a este correo.");
+        return pagina("Cuenta suspendida por reportes falsos", cuerpo);
+    }
+
     private static String pagina(String titulo, String cuerpo) {
         return "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"UTF-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"

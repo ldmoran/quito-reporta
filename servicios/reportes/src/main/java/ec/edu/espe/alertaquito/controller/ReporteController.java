@@ -73,15 +73,17 @@ public class ReporteController {
         return reportes.detalle(id, usuario);
     }
 
-    /** multipart: "estado", "comentario" opcional y "foto" (obligatoria solo para RESUELTO). */
+    /** multipart: "estado", "comentario", "foto" (RESUELTO) y, para RECHAZADO, "motivo" (FALSO|DUPLICADO) y "codigoOriginal". */
     @PostMapping(path = "/{id}/estado", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('FUNCIO')")
     public ReporteDetalleDTO cambiarEstado(@PathVariable Long id,
                                            @RequestParam EstadoReporte estado,
                                            @RequestParam(required = false) String comentario,
+                                           @RequestParam(required = false) String motivo,
+                                           @RequestParam(required = false) String codigoOriginal,
                                            @RequestPart(value = "foto", required = false) MultipartFile foto,
                                            @AuthenticationPrincipal UsuarioAutenticado usuario) {
-        return reportes.cambiarEstado(id, estado, comentario, foto, usuario);
+        return reportes.cambiarEstado(id, estado, comentario, motivo, codigoOriginal, foto, usuario);
     }
 
     @GetMapping("/{id}/evidencias/{idEvidencia}/archivo")

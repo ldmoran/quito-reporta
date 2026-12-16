@@ -72,17 +72,37 @@ describe('ReporteDetalleComponent: rechazo con motivo y foto tardía', () => {
     http.expectNone('/api/reportes/1/estado');
   });
 
+  it('rechazar exige decir si es falso o duplicado, y el código del original si es duplicado', async () => {
+    const { c, http } = preparar('FUNCIO', detalle('REGISTRADO', true));
+    http.expectOne('/api/reportes/1/evidencias/5/archivo').flush(new Blob());
+    c.nuevoEstado = 'RECHAZADO';
+    c.comentario = 'no corresponde';
+
+    await c.guardar();
+    expect(c.errorCampo()).toBe('tipoRechazo');
+
+    c.tipoRechazo = 'DUPLICADO';
+    c.codigoOriginal = '  ';
+    await c.guardar();
+    expect(c.errorCampo()).toBe('codigoOriginal');
+    http.expectNone('/api/reportes/1/estado');
+  });
+
   it('rechazar con motivo pide confirmación y manda el estado', async () => {
     const { c, http, alertas } = preparar('FUNCIO', detalle('REGISTRADO', true));
     http.expectOne('/api/reportes/1/evidencias/5/archivo').flush(new Blob());
     c.nuevoEstado = 'RECHAZADO';
     c.comentario = 'Es un duplicado del RQ-2026-000002';
+    c.tipoRechazo = 'DUPLICADO';
+    c.codigoOriginal = 'rq-2026-000002';
 
     const accion = c.guardar();
     await Promise.resolve();
     const r = http.expectOne('/api/reportes/1/estado');
     expect((r.request.body as FormData).get('estado')).toBe('RECHAZADO');
     expect((r.request.body as FormData).get('comentario')).toBe('Es un duplicado del RQ-2026-000002');
+    expect((r.request.body as FormData).get('motivo')).toBe('DUPLICADO');
+    expect((r.request.body as FormData).get('codigoOriginal')).toBe('RQ-2026-000002');
     r.flush(detalle('RECHAZADO', true));
     await accion;
 
@@ -96,6 +116,7 @@ describe('ReporteDetalleComponent: rechazo con motivo y foto tardía', () => {
     alertas.confirmacion = false;
     c.nuevoEstado = 'RECHAZADO';
     c.comentario = 'motivo';
+    c.tipoRechazo = 'FALSO';
 
     await c.guardar();
 

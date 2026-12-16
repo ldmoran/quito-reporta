@@ -33,16 +33,40 @@ import java.util.stream.Collectors;
 @Component
 public class IdentidadClient {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(IdentidadClient.class);
+
     private final RestClient http;
+    private final String tokenInterno;
     private final ObjectMapper json = new ObjectMapper();
 
-    public IdentidadClient(@Value("${app.identidad.url:http://localhost:8081}") String url) {
+    public IdentidadClient(@Value("${app.identidad.url:http://localhost:8081}") String url,
+                           @Value("${app.interno.token:solo-desarrollo-token-entre-servicios-cambiar-32}") String tokenInterno) {
+        this.tokenInterno = tokenInterno;
         // El cliente del JDK (no el de HttpURLConnection): este ultimo no sabe enviar PATCH.
         java.net.http.HttpClient cliente = java.net.http.HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(3)).build();
         JdkClientHttpRequestFactory fabrica = new JdkClientHttpRequestFactory(cliente);
         fabrica.setReadTimeout(Duration.ofSeconds(15));
         this.http = RestClient.builder().baseUrl(url).requestFactory(fabrica).build();
+    }
+
+    /**
+     * RF-26: pide a identidad que suspenda la cuenta de quien acumulo reportes falsos. No lo hace un administrador sino
+     * el sistema, asi que no viaja el token de una persona: va un secreto compartido entre servicios. Si identidad no
+     * responde se avisa en el log y no se deshace el rechazo del reporte (la suspension puede repetirse con el
+     * siguiente falso).
+     */
+    public void suspenderPorReportesFalsos(Integer idUsuarioSeguridad, int cantidad) {
+        try {
+            http.post().uri("/api/interno/suspensiones")
+                    .header("X-Servicio-Token", tokenInterno)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("idUsuario", idUsuarioSeguridad, "cantidad", cantidad))
+                    .retrieve().toBodilessEntity();
+        } catch (RuntimeException e) {
+            log.error("No se pudo pedir a identidad la suspension de la cuenta {} por {} reportes falsos",
+                    idUsuarioSeguridad, cantidad, e);
+        }
     }
 
     public CuentaCreadaDTO crearCuenta(CrearCuentaRequest datos) {

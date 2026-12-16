@@ -40,6 +40,12 @@ public interface ReporteRepository extends JpaRepository<Reporte, Long> {
 
     long countByTipoIncidenteIdTipoIncidente(Integer idTipoIncidente);
 
+    java.util.Optional<Reporte> findByCodigo(String codigo);
+
+    /** Cuantos reportes de esta persona se rechazaron por el motivo dado (RF-26: falsos). */
+    long countByCiudadanoIdUsuarioAndEstadoAndMotivoRechazo(Integer idUsuario,
+            ec.edu.espe.alertaquito.entity.negocio.EstadoReporte estado, String motivo);
+
     @Query("select r.estado, count(r) from Reporte r group by r.estado")
     List<Object[]> contarPorEstado();
 

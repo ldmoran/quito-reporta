@@ -28,8 +28,13 @@ public interface ReporteService {
 
     ReporteDetalleDTO detalle(Long idReporte, UsuarioAutenticado usuario);
 
-    /** RF-04: cambia el estado; para RESUELTO exige foto de resolucion. */
+    /**
+     * RF-04: cambia el estado; para RESUELTO exige foto de resolucion. Para RECHAZADO exige el motivo escrito, si es
+     * FALSO o DUPLICADO (y en ese caso el codigo del reporte original) y, al tercer falso de una misma persona, la
+     * suspende (RF-26).
+     */
     ReporteDetalleDTO cambiarEstado(Long idReporte, EstadoReporte nuevoEstado, String comentario,
+                                    String motivoRechazo, String codigoOriginal,
                                     MultipartFile foto, UsuarioAutenticado usuario);
 
     /** El ciudadano adjunta la foto de un reporte de emergencia que envio sin ella. Solo una vez y solo el dueño. */

@@ -33,6 +33,8 @@ app:
   # Donde esta el servicio de identidad (cuentas de los funcionarios, parte de la auditoria).
   identidad:
     url: ${IDENTIDAD_URL:http://localhost:8081}
+  interno:
+    token: ${TOKEN_INTERNO:solo-desarrollo-token-entre-servicios-cambiar-32}
   cors:
     origenes-permitidos: ${CORS_ORIGENES:http://localhost:4200}
 

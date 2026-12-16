@@ -39,7 +39,10 @@ app:
     pepper: ${OTP_PEPPER:solo-desarrollo-cambiar-en-produccion-32chars}
   seguridad:
     # Rutas sin token. Solo identidad las tiene.
-    publicos: /api/auth/login,/api/auth/registro,/api/auth/olvide-password,/api/auth/restablecer-password,/api/auth/verificar-correo,/api/auth/reenviar-codigo
+    publicos: /api/auth/login,/api/auth/registro,/api/auth/olvide-password,/api/auth/restablecer-password,/api/auth/verificar-correo,/api/auth/reenviar-codigo,/api/interno/suspensiones
+  # Secreto compartido entre servicios para lo que hace el sistema y no una persona (identidad <- reportes).
+  interno:
+    token: ${TOKEN_INTERNO:solo-desarrollo-token-entre-servicios-cambiar-32}
   cors:
     origenes-permitidos: ${CORS_ORIGENES:http://localhost:4200}
   correo:

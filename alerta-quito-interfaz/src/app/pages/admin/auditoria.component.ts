@@ -25,7 +25,7 @@ const NOMBRE_TABLA: Record<string, string> = {
   REPORTE: 'Reporte',
 };
 
-const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: 'Edición', DELETE: 'Eliminación' };
+const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: 'Edición', DELETE: 'Eliminación', ACCESO_DENEGADO: 'Acceso denegado' };
 
 /**
  * Consulta de la tabla AUDITORIA de las dos bases (solo lectura: la llenan los triggers). Como en el SGFDM
@@ -61,6 +61,7 @@ const ETIQUETA_ACCION: Record<string, string> = { INSERT: 'Creación', UPDATE: '
             <option value="INSERT">Creación</option>
             <option value="UPDATE">Edición</option>
             <option value="DELETE">Eliminación</option>
+            <option value="ACCESO_DENEGADO">Acceso denegado</option>
           </select>
         </div>
         <div class="col-md-3">

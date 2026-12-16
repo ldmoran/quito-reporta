@@ -99,6 +99,23 @@ public class CorreoService {
                 "el correo de credenciales");
     }
 
+    /** RF-26: aviso al administrador de que una cuenta se suspendio por acumular reportes falsos. */
+    public boolean enviarAvisoSuspension(String destino, String nombreAdmin, String usuario, String nombreUsuario, int falsos) {
+        if (!habilitado()) {
+            return false;
+        }
+        String texto = """
+                Hola %s,
+
+                La cuenta de %s (usuario %s) se suspendió automáticamente: acumula %d reportes rechazados como falsos.
+
+                Revísela en Administración > Usuarios. Si corresponde, puede desbloquearla desde ahí.
+                """.formatted(nombreAdmin, nombreUsuario, usuario, falsos);
+        return enviar(destino, "Alerta Quito: una cuenta fue suspendida por reportes falsos", texto,
+                PlantillaCorreo.suspension(nombreAdmin, config.urlSistema(), usuario, nombreUsuario, falsos),
+                "el aviso de suspension");
+    }
+
     private boolean enviar(String destino, String asunto, String texto, String html, String descripcion) {
         try {
             MimeMessage mensaje = sender.getObject().createMimeMessage();

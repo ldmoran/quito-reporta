@@ -55,6 +55,8 @@ class ReportesIT {
     static final AtomicReference<String> ULTIMA = new AtomicReference<>();
     /** La ultima consulta de auditoria que identidad recibio, tal como llego por la red (ya codificada). */
     static final AtomicReference<String> ULTIMA_AUDITORIA = new AtomicReference<>();
+    /** Ultima peticion de suspension que identidad recibio (RF-26), con la cabecera del secreto entre servicios. */
+    static final java.util.List<String> SUSPENSIONES = new java.util.concurrent.CopyOnWriteArrayList<>();
     static final AtomicBoolean IDENTIDAD_CAIDA = new AtomicBoolean(false);
 
     static {
@@ -81,6 +83,10 @@ class ReportesIT {
                 ULTIMA_AUDITORIA.set(ex.getRequestURI().getRawQuery());
                 cuerpo = "[{\"origen\":\"SEGURIDAD\",\"id\":1,\"tabla\":\"USUARIO\",\"idRegistro\":\"9\",\"accion\":\"UPDATE\","
                         + "\"usuario\":\"admin\",\"fecha\":\"2026-12-01T10:00:00\",\"descripcion\":\"Datos personales actualizados\"}]";
+            } else if (ruta.equals("/api/interno/suspensiones")) {
+                codigo = 204;
+                SUSPENSIONES.add(ex.getRequestHeaders().getFirst("X-Servicio-Token") + " " + new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+                cuerpo = "";
             } else if (ruta.equals("/api/interno/auditoria/tablas")) {
                 cuerpo = "[\"USUARIO\"]";
             } else if (ruta.equals("/api/interno/cuentas/cedulas")) {
@@ -97,8 +103,10 @@ class ReportesIT {
             }
             byte[] bytes = cuerpo.getBytes(StandardCharsets.UTF_8);
             ex.getResponseHeaders().add("Content-Type", "application/json");
-            ex.sendResponseHeaders(codigo, bytes.length);
-            ex.getResponseBody().write(bytes);
+            ex.sendResponseHeaders(codigo, codigo == 204 ? -1 : bytes.length);
+            if (codigo != 204) {
+                ex.getResponseBody().write(bytes);
+            }
             ex.close();
         });
         IDENTIDAD.start();
@@ -187,6 +195,14 @@ class ReportesIT {
         if (conFoto) {
             req.file(new MockMultipartFile("foto", "solucion.jpg", "image/jpeg", JPG));
         }
+        return mvc.perform(req);
+    }
+
+    ResultActions rechazar(String token, long id, String motivo, String original) throws Exception {
+        MockMultipartHttpServletRequestBuilder req = multipart("/api/reportes/" + id + "/estado");
+        req.param("estado", "RECHAZADO").param("comentario", "no corresponde").header("Authorization", "Bearer " + token);
+        if (motivo != null) req.param("motivo", motivo);
+        if (original != null) req.param("codigoOriginal", original);
         return mvc.perform(req);
     }
 
@@ -386,8 +402,11 @@ class ReportesIT {
                         .header("Authorization", "Bearer " + epmmop))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("motivo")));
+        // sin decir si es falso o duplicado tampoco
+        rechazar(epmmop, id, null, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("falso o por duplicado")));
         // con motivo si se puede
-        cambiarEstado(epmmop, id, "RECHAZADO", false).andExpect(status().isOk())
+        rechazar(epmmop, id, "FALSO", null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.reporte.estado").value("RECHAZADO"));
     }
 
@@ -577,5 +596,84 @@ class ReportesIT {
         assertTrue(ULTIMA.get().startsWith("PATCH /api/interno/cuentas/900/estado"), "primero se corta el acceso en identidad: " + ULTIMA.get());
         assertEquals("I", new JdbcTemplate(negocio).queryForObject(
                 "select estado from funcionario where id_funcionario = ?", String.class, idFuncionario));
+    }
+
+    // ------------------------------------------------------------ RF-21, RF-26 y RNF-08 (documento de requisitos)
+
+    @Test
+    void unDuplicadoSeRechazaIndicandoElCodigoDelReporteOriginal() throws Exception {
+        String tk = ciudadano();
+        long original = reporteNuevo(tk, "Bache");
+        long copia = reporteNuevo(tk, "Bache");
+        String codigoOriginal = JsonPath.read(mvc.perform(get("/api/reportes/" + original).header("Authorization", "Bearer " + tk))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8), "$.reporte.codigo");
+        String epmmop = token("func.epmmop", "Func123*");
+
+        rechazar(epmmop, copia, "DUPLICADO", null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("código del reporte original")));
+        rechazar(epmmop, copia, "DUPLICADO", "RQ-0000-999999").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensaje").value(org.hamcrest.Matchers.containsString("No existe")));
+        rechazar(epmmop, copia, "DUPLICADO", codigoOriginal).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reporte.estado").value("RECHAZADO"));
+
+        JdbcTemplate sql = new JdbcTemplate(negocio);
+        assertEquals(original, sql.queryForObject("select id_reporte_original from reporte where id_reporte = ?", Long.class, copia));
+        assertEquals("DUPLICADO", sql.queryForObject("select motivo_rechazo from reporte where id_reporte = ?", String.class, copia));
+    }
+
+    @Test
+    void alTercerReporteFalsoSeSuspendeLaCuentaYSeAvisaAIdentidad() throws Exception {
+        String persona = tokenDe(8801, "falsario", "Persona Falsa", "falsario@x.ec", "CIUDAD");
+        String policia = token("func.policia", "Func123*");
+        SUSPENSIONES.clear();
+
+        for (int i = 1; i <= 3; i++) {
+            long id = reporteNuevo(persona, "Robo o asalto");
+            rechazar(policia, id, "FALSO", null).andExpect(status().isOk());
+            if (i < 3) {
+                assertTrue(SUSPENSIONES.isEmpty(), "con " + i + " falsos todavia no se suspende");
+            }
+        }
+
+        assertEquals(1, SUSPENSIONES.size(), SUSPENSIONES.toString());
+        assertTrue(SUSPENSIONES.get(0).startsWith("solo-desarrollo-token-entre-servicios-cambiar-32 "), "viaja el secreto entre servicios");
+        assertTrue(SUSPENSIONES.get(0).contains("\"idUsuario\":8801") && SUSPENSIONES.get(0).contains("\"cantidad\":3"), SUSPENSIONES.get(0));
+    }
+
+    @Test
+    void losDuplicadosNoCuentanComoFalsos() throws Exception {
+        String persona = tokenDe(8802, "duplicador", "Persona Repetida", "dup@x.ec", "CIUDAD");
+        String policia = token("func.policia", "Func123*");
+        long original = reporteNuevo(persona, "Robo o asalto");
+        String codigo = JsonPath.read(mvc.perform(get("/api/reportes/" + original).header("Authorization", "Bearer " + persona))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8), "$.reporte.codigo");
+        SUSPENSIONES.clear();
+
+        for (int i = 0; i < 4; i++) {
+            long copia = reporteNuevo(persona, "Robo o asalto");
+            rechazar(policia, copia, "DUPLICADO", codigo).andExpect(status().isOk());
+        }
+
+        assertTrue(SUSPENSIONES.isEmpty());
+    }
+
+    @Test
+    void todoIntentoDeAccesoNoAutorizadoAUnReporteQuedaEnLaAuditoria() throws Exception {
+        long id = reporteNuevo(ciudadano(), "Robo o asalto");
+        String curioso = tokenDe(8803, "curioso", "Persona Curiosa", "curioso@x.ec", "CIUDAD");
+        String epmmop = token("func.epmmop", "Func123*");
+        String admin = admin();
+
+        mvc.perform(get("/api/reportes/" + id).header("Authorization", "Bearer " + curioso)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/reportes/" + id).header("Authorization", "Bearer " + epmmop)).andExpect(status().isForbidden());
+        cambiarEstado(epmmop, id, "EN_REVISION", false).andExpect(status().isForbidden());
+
+        // el rastro sobrevive aunque la solicitud termino en error y se deshizo su transaccion
+        String cuerpo = mvc.perform(get("/api/admin/auditoria").param("accion", "ACCESO_DENEGADO").header("Authorization", "Bearer " + admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        java.util.List<String> usuarios = JsonPath.read(cuerpo, "$.items[?(@.idRegistro=='" + id + "')].usuario");
+        assertTrue(usuarios.contains("curioso") && usuarios.stream().filter("func.epmmop"::equals).count() >= 2, usuarios.toString());
+        java.util.List<String> detalles = JsonPath.read(cuerpo, "$.items[?(@.idRegistro=='" + id + "')].descripcion");
+        assertTrue(detalles.stream().anyMatch(d -> d.contains("otra entidad")), detalles.toString());
     }
 }

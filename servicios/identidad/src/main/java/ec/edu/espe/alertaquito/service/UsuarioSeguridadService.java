@@ -86,6 +86,27 @@ public class UsuarioSeguridadService {
         usuarios.save(u);
     }
 
+    /**
+     * RF-26: bloquea la cuenta (queda a la espera de que un administrador la revise y la desbloquee).
+     * @return true si la bloqueo ahora; false si ya estaba bloqueada o inactiva (no se avisa dos veces)
+     */
+    @Transactional(transactionManager = TM)
+    public boolean suspenderPorReportesFalsos(Integer idUsuarioSeguridad) {
+        UsuarioSeguridad u = buscar(idUsuarioSeguridad);
+        if (Boolean.TRUE.equals(u.getBloqueado()) || !u.estaActivo()) {
+            return false;
+        }
+        auditoria.marcarSeguridad("sistema");
+        u.setBloqueado(true);
+        usuarios.save(u);
+        return true;
+    }
+
+    @Transactional(transactionManager = TM, readOnly = true)
+    public java.util.List<UsuarioSeguridad> administradores() {
+        return usuarios.administradoresActivos();
+    }
+
     /** El propio usuario cambia su clave (la temporal o la que ya tenia). */
     @Transactional(transactionManager = TM)
     public void cambiarPassword(Integer idUsuarioSeguridad, String actual, String nueva, String actor) {

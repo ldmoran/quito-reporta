@@ -439,4 +439,51 @@ class IdentidadIT {
         login(usuario, temporal).andExpect(status().isUnauthorized());
         login(usuario, "NuevaClave123*").andExpect(status().isOk()).andExpect(jsonPath("$.debeCambiarPassword").value(false));
     }
+
+    // ------------------------------------------------------------ RF-26: suspension por reportes falsos
+
+    ResultActions suspender(String token, int idUsuario) throws Exception {
+        var req = post("/api/interno/suspensiones").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"idUsuario\":" + idUsuario + ",\"cantidad\":3}");
+        if (token != null) {
+            req = req.header("X-Servicio-Token", token);
+        }
+        return mvc.perform(req);
+    }
+
+    @Test
+    void lasSuspensionesSoloLasPideUnServicioConElSecretoCompartido() throws Exception {
+        suspender(null, 4).andExpect(status().isForbidden());
+        suspender("secreto-equivocado", 4).andExpect(status().isForbidden());
+        // ni un usuario con sesion puede suspender a otro: la ruta no mira el token de la persona
+        mvc.perform(post("/api/interno/suspensiones").header("Authorization", "Bearer " + admin())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"idUsuario\":4,\"cantidad\":3}")).andExpect(status().isForbidden());
+        login("ciudadano.demo", "Ciud123*").andExpect(status().isOk());   // nadie fue suspendido
+    }
+
+    @Test
+    void alSuspenderseUnaCuentaQuedaBloqueadaYSeAvisaALosAdministradoresUnaSolaVez() throws Exception {
+        String usuario = "fal" + UUID.randomUUID().toString().substring(0, 6);
+        String creada = json(post("/api/interno/cuentas"), admin(), cuerpoCuenta(usuario, "Clave1234*")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        int id = JsonPath.read(creada, "$.cuenta.id");
+        org.mockito.Mockito.reset(correo);
+
+        suspender("solo-desarrollo-token-entre-servicios-cambiar-32", id).andExpect(status().isNoContent());
+
+        login(usuario, "Clave1234*").andExpect(status().isLocked());
+        verify(correo).enviarAvisoSuspension(eq("admin@alertaquito.ec"), anyString(), eq(usuario), anyString(), eq(3));
+        // quedo registrado a nombre del sistema
+        mvc.perform(get("/api/interno/auditoria").param("tabla", "USUARIO").param("usuario", "%sistema%")
+                        .header("Authorization", "Bearer " + admin()))
+                .andExpect(jsonPath("$[?(@.idRegistro=='" + id + "')]").isNotEmpty());
+
+        // un segundo falso no vuelve a avisar y el administrador la puede desbloquear
+        org.mockito.Mockito.reset(correo);
+        suspender("solo-desarrollo-token-entre-servicios-cambiar-32", id).andExpect(status().isNoContent());
+        verify(correo, never()).enviarAvisoSuspension(any(), any(), any(), any(), anyInt());
+        mvc.perform(post("/api/admin/usuarios/" + usuario + "/desbloquear").header("Authorization", "Bearer " + admin()))
+                .andExpect(status().isNoContent());
+        login(usuario, "Clave1234*").andExpect(status().isOk());
+    }
 }

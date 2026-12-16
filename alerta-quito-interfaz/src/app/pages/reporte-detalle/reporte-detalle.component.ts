@@ -96,6 +96,35 @@ const ABIERTOS: EstadoReporte[] = ['REGISTRADO', 'EN_REVISION', 'EN_ATENCION'];
                   [attr.aria-invalid]="errorCampo() === 'comentario'"
                 />
               </div>
+              @if (nuevoEstado === 'RECHAZADO') {
+                <div class="col-md-4">
+                  <label class="form-label" for="tipoRechazo">Se rechaza por <span class="requerido">(obligatorio)</span></label>
+                  <select id="tipoRechazo" class="form-select" [(ngModel)]="tipoRechazo" [attr.aria-invalid]="errorCampo() === 'tipoRechazo'">
+                    <option value="" disabled>Seleccione...</option>
+                    <option value="FALSO">Reporte falso</option>
+                    <option value="DUPLICADO">Reporte duplicado</option>
+                  </select>
+                </div>
+                @if (tipoRechazo === 'DUPLICADO') {
+                  <div class="col-md-8">
+                    <label class="form-label" for="codigoOriginal">Código del reporte original <span class="requerido">(obligatorio)</span></label>
+                    <input
+                      id="codigoOriginal"
+                      class="form-control"
+                      [(ngModel)]="codigoOriginal"
+                      maxlength="20"
+                      placeholder="Ej: RQ-2026-000123"
+                      [attr.aria-invalid]="errorCampo() === 'codigoOriginal'"
+                    />
+                  </div>
+                } @else if (tipoRechazo === 'FALSO') {
+                  <div class="col-md-8 d-flex align-items-end">
+                    <p class="text-muted small mb-0">
+                      Tres reportes falsos de una misma persona suspenden su cuenta y se avisa al administrador.
+                    </p>
+                  </div>
+                }
+              }
               @if (nuevoEstado === 'RESUELTO') {
                 <div class="col-12">
                   <label class="form-label" for="fotoResolucion">Foto de la solución <span class="requerido">(obligatoria)</span></label>
@@ -216,7 +245,7 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
   readonly detalle = signal<ReporteDetalle | null>(null);
   readonly fotos = signal<Foto[]>([]);
   readonly error = signal('');
-  readonly errorCampo = signal<'comentario' | 'foto' | ''>('');
+  readonly errorCampo = signal<'comentario' | 'foto' | 'tipoRechazo' | 'codigoOriginal' | ''>('');
   readonly guardando = signal(false);
   readonly subiendo = signal(false);
   readonly fotosFallidas = signal(0);
@@ -226,6 +255,8 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
 
   nuevoEstado: EstadoReporte | '' = '';
   comentario = '';
+  tipoRechazo: 'FALSO' | 'DUPLICADO' | '' = '';
+  codigoOriginal = '';
   fotoTardia: File | null = null;
   private fotoResolucion: File | null = null;
   private urls: string[] = [];
@@ -296,6 +327,16 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
       this.error.set('Para rechazar el reporte escriba el motivo en el comentario.');
       return;
     }
+    if (this.nuevoEstado === 'RECHAZADO' && !this.tipoRechazo) {
+      this.errorCampo.set('tipoRechazo');
+      this.error.set('Indique si el reporte se rechaza por falso o por duplicado.');
+      return;
+    }
+    if (this.nuevoEstado === 'RECHAZADO' && this.tipoRechazo === 'DUPLICADO' && !this.codigoOriginal.trim()) {
+      this.errorCampo.set('codigoOriginal');
+      this.error.set('Para rechazar un duplicado escriba el código del reporte original.');
+      return;
+    }
     if (this.nuevoEstado === 'RESUELTO' && !this.fotoResolucion) {
       this.errorCampo.set('foto');
       this.error.set('Para resolver el reporte debe subir la foto de la solución.');
@@ -312,10 +353,16 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
       if (!seguro) return;
     }
     this.guardando.set(true);
-    this.api.cambiarEstado(Number(this.id), this.nuevoEstado, this.comentario.trim(), this.fotoResolucion).subscribe({
+    const rechazo =
+      this.nuevoEstado === 'RECHAZADO' && this.tipoRechazo
+        ? { motivo: this.tipoRechazo, codigoOriginal: this.codigoOriginal.trim().toUpperCase() }
+        : undefined;
+    this.api.cambiarEstado(Number(this.id), this.nuevoEstado, this.comentario.trim(), this.fotoResolucion, rechazo).subscribe({
       next: (d) => {
         this.nuevoEstado = '';
         this.comentario = '';
+        this.tipoRechazo = '';
+        this.codigoOriginal = '';
         this.fotoResolucion = null;
         this.guardando.set(false);
         this.mostrar(d);

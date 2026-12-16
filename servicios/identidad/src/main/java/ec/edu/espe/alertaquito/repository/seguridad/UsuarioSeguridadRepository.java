@@ -15,6 +15,11 @@ public interface UsuarioSeguridadRepository extends JpaRepository<UsuarioSegurid
 
     boolean existsByUsuario(String usuario);
 
+    /** Administradores activos: a ellos se les avisa de una suspension (RF-26). */
+    @org.springframework.data.jpa.repository.Query(
+            "select distinct u from UsuarioSeguridad u join u.perfiles p where p.codigo = 'ADMINI' and u.estado = 'A'")
+    java.util.List<UsuarioSeguridad> administradoresActivos();
+
     boolean existsByCorreo(String correo);
 
     /** Buscador del administrador: por usuario, nombre o correo (sin distinguir mayusculas), maximo 50. */
