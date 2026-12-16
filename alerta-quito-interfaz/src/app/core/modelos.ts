@@ -70,7 +70,7 @@ export interface ReporteResumen {
   direccion: string | null;
   fechaCreacion: string;
   fechaActualizacion: string;
-  /** Sigue REGISTRADO pasado el plazo (1 h en emergencias, 24 h en el resto). Alerta de seguimiento, no promesa. */
+  /** Sigue REGISTRADO pasado el plazo (30 min en emergencias, 48 h en el resto). Alerta de seguimiento, no promesa. */
   sinRespuesta: boolean;
   horasEspera: number;
   esEmergencia: boolean;

@@ -27,7 +27,7 @@ import { Estadisticas } from '../../core/modelos';
           <dd [class.texto-alerta]="s.sinRespuesta > 0">
             {{ s.sinRespuesta }}
             <small class="text-muted">
-              reportes que nadie ha tomado pasado el plazo (1 h en emergencias, 24 h en el resto)
+              reportes que nadie ha tomado pasado el plazo (30 min en emergencias, 48 h en el resto)
             </small>
           </dd>
         </dl>

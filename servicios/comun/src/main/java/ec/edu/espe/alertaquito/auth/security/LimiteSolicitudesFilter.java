@@ -32,7 +32,7 @@ import java.util.function.LongSupplier;
  */
 public class LimiteSolicitudesFilter extends OncePerRequestFilter {
 
-    public record Limites(int generalPorMinuto, int cuentasPorMinuto, int reportesPorHora) {
+    public record Limites(int generalPorMinuto, int cuentasPorMinuto, int reportesPorHora, int loginPorMinuto) {
     }
 
     private static final Duration MINUTO = Duration.ofMinutes(1);
@@ -62,7 +62,12 @@ public class LimiteSolicitudesFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String ip = req.getRemoteAddr();
-        long espera = permitir("ip:" + ip, limites.generalPorMinuto(), MINUTO);
+        // Por usuario si ya inicio sesion (el filtro corre despues del JWT) y por IP si no: asi detras de un proxy
+        // que comparte la IP un usuario no gasta el cupo de los demas.
+        long espera = permitir("gen:" + identidad(ip), limites.generalPorMinuto(), MINUTO);
+        if (espera == 0 && esLogin(req)) {
+            espera = permitir("login:" + ip, limites.loginPorMinuto(), MINUTO);
+        }
         if (espera == 0 && esCuentas(req)) {
             espera = permitir("cuentas:" + ip, limites.cuentasPorMinuto(), MINUTO);
         }
@@ -76,9 +81,13 @@ public class LimiteSolicitudesFilter extends OncePerRequestFilter {
         chain.doFilter(req, res);
     }
 
+    private static boolean esLogin(HttpServletRequest req) {
+        return "POST".equals(req.getMethod()) && req.getRequestURI().equals("/api/auth/login");
+    }
+
     private static boolean esCuentas(HttpServletRequest req) {
         return "POST".equals(req.getMethod()) && req.getRequestURI().startsWith("/api/auth/")
-                && !req.getRequestURI().equals("/api/auth/cambiar-password");
+                && !req.getRequestURI().equals("/api/auth/cambiar-password") && !esLogin(req);
     }
 
     private static boolean esCreacionDeReporte(HttpServletRequest req) {

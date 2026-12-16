@@ -67,6 +67,7 @@ class CatalogoIT {
         r.add("app.limites.general-por-minuto", () -> "1000000");
         r.add("app.limites.cuentas-por-minuto", () -> "1000000");
         r.add("app.limites.reportes-por-hora", () -> "1000000");
+        r.add("app.limites.login-por-minuto", () -> "1000000");
     }
 
     @Autowired MockMvc mvc;

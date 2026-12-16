@@ -87,7 +87,7 @@ def test_las_palabras_cortas_solo_coinciden_exactas():
 
 def test_respuestas_coinciden_con_las_reglas_reales_del_sistema():
     """Si cambia una regla en el servicio, esta prueba obliga a actualizar lo que dice el asistente."""
-    assert "1 hora en emergencias, 24 horas" in tema("sin_respuesta").respuesta      # SeguimientoReporte
+    assert "30 minutos en emergencias, 48 horas" in tema("sin_respuesta").respuesta      # SeguimientoReporte
     assert "6 dígitos" in tema("cuenta").respuesta and "10 minutos" in tema("cuenta").respuesta
     assert "5 intentos" in tema("cuenta").respuesta                                   # VerificacionCuentaService
     assert "30 minutos" in tema("clave_olvidada").respuesta                           # RecuperacionPasswordService

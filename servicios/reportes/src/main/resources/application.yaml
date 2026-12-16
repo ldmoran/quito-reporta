@@ -26,9 +26,10 @@ app:
     directorio: ${DIRECTORIO_EVIDENCIAS:./evidencias}
   # Limite de solicitudes (ventana deslizante en memoria). Ver LimiteSolicitudesFilter.
   limites:
-    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:300}
+    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:60}
     cuentas-por-minuto: ${LIMITE_CUENTAS_POR_MINUTO:20}
-    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:10}
+    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:5}
+    login-por-minuto: ${LIMITE_LOGIN_POR_MINUTO:5}
   # Donde esta el servicio de identidad (cuentas de los funcionarios, parte de la auditoria).
   identidad:
     url: ${IDENTIDAD_URL:http://localhost:8081}

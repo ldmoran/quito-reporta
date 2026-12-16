@@ -70,6 +70,7 @@ class IdentidadIT {
         r.add("app.limites.general-por-minuto", () -> "1000000");
         r.add("app.limites.cuentas-por-minuto", () -> "1000000");
         r.add("app.limites.reportes-por-hora", () -> "1000000");
+        r.add("app.limites.login-por-minuto", () -> "1000000");
     }
 
     /** El correo se simula: asi la prueba puede leer el enlace de restablecimiento que se habria enviado. */

@@ -15,8 +15,8 @@ import java.time.LocalDateTime;
  */
 public final class SeguimientoReporte {
 
-    public static final Duration PLAZO_EMERGENCIA = Duration.ofHours(1);
-    public static final Duration PLAZO_NORMAL = Duration.ofHours(24);
+    public static final Duration PLAZO_EMERGENCIA = Duration.ofMinutes(30);
+    public static final Duration PLAZO_NORMAL = Duration.ofHours(48);
 
     private SeguimientoReporte() {
     }

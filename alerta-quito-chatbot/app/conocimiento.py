@@ -79,7 +79,7 @@ TEMAS: tuple[Tema, ...] = (
         titulo="Reportes sin respuesta",
         pregunta="Mi reporte no tiene respuesta, ¿qué hago?",
         respuesta=(
-            "Si un reporte sigue «Registrado» pasado el plazo (1 hora en emergencias, 24 horas en los demás), se marca como "
+            "Si un reporte sigue «Registrado» pasado el plazo (30 minutos en emergencias, 48 horas en los demás), se marca como "
             "«Sin respuesta». La atención de las entidades no está garantizada. Si es urgente, llama al 911."
         ),
         palabras={"respuesta": 4, "respond": 4, "nadie": 2, "demora": 3, "tarda": 3, "esper": 2, "pasa": 1, "garantiz": 2, "ignor": 2},

@@ -30,9 +30,10 @@ app:
   almacenamiento:
     directorio: ${DIRECTORIO_EVIDENCIAS:./evidencias}
   limites:
-    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:300}
+    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:60}
     cuentas-por-minuto: ${LIMITE_CUENTAS_POR_MINUTO:20}
-    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:10}
+    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:5}
+    login-por-minuto: ${LIMITE_LOGIN_POR_MINUTO:5}
   # Codigo de 6 digitos protegido con HMAC-SHA-256 + este secreto (minimo 32 caracteres; en Render: OTP_PEPPER).
   verificacion:
     pepper: ${OTP_PEPPER:solo-desarrollo-cambiar-en-produccion-32chars}

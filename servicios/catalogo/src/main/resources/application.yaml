@@ -19,9 +19,10 @@ app:
     secreto: ${JWT_SECRETO:cambiar-este-secreto-en-produccion-alerta-quito-2026}
     expiracion-minutos: ${JWT_EXPIRACION_MINUTOS:120}
   limites:
-    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:300}
+    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:60}
     cuentas-por-minuto: ${LIMITE_CUENTAS_POR_MINUTO:20}
-    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:10}
+    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:5}
+    login-por-minuto: ${LIMITE_LOGIN_POR_MINUTO:5}
   cors:
     origenes-permitidos: ${CORS_ORIGENES:http://localhost:4200}
 

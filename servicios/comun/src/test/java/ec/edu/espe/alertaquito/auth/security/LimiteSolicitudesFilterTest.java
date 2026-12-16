@@ -16,7 +16,11 @@ class LimiteSolicitudesFilterTest {
     private final AtomicLong reloj = new AtomicLong(1_000_000);
 
     private LimiteSolicitudesFilter filtro(int general, int cuentas, int reportes) {
-        return new LimiteSolicitudesFilter(new LimiteSolicitudesFilter.Limites(general, cuentas, reportes), reloj::get);
+        return filtro(general, cuentas, reportes, 100);
+    }
+
+    private LimiteSolicitudesFilter filtro(int general, int cuentas, int reportes, int login) {
+        return new LimiteSolicitudesFilter(new LimiteSolicitudesFilter.Limites(general, cuentas, reportes, login), reloj::get);
     }
 
     private MockHttpServletResponse llamar(LimiteSolicitudesFilter f, String metodo, String uri, String ip) throws Exception {
@@ -62,14 +66,51 @@ class LimiteSolicitudesFilterTest {
     }
 
     @Test
-    void los_intentos_de_login_y_registro_tienen_un_limite_mas_estricto() throws Exception {
-        var f = filtro(1000, 2, 100);
+    void el_login_tiene_su_propio_limite_por_minuto() throws Exception {
+        var f = filtro(1000, 100, 100, 2);
 
         assertEquals(200, llamar(f, "POST", "/api/auth/login", "1.1.1.1").getStatus());
-        assertEquals(200, llamar(f, "POST", "/api/auth/registro", "1.1.1.1").getStatus());
+        assertEquals(200, llamar(f, "POST", "/api/auth/login", "1.1.1.1").getStatus());
         assertEquals(429, llamar(f, "POST", "/api/auth/login", "1.1.1.1").getStatus());
-        // lo que no es de cuentas sigue funcionando
+        // el registro no gasta el cupo del login, y lo que no es de cuentas sigue funcionando
+        assertEquals(200, llamar(f, "POST", "/api/auth/registro", "1.1.1.1").getStatus());
         assertEquals(200, llamar(f, "GET", "/api/reportes/mios", "1.1.1.1").getStatus());
+        // otra direccion tiene su propio cupo de login
+        assertEquals(200, llamar(f, "POST", "/api/auth/login", "2.2.2.2").getStatus());
+    }
+
+    @Test
+    void el_registro_y_la_recuperacion_tienen_un_limite_mas_estricto() throws Exception {
+        var f = filtro(1000, 2, 100, 100);
+
+        assertEquals(200, llamar(f, "POST", "/api/auth/registro", "1.1.1.1").getStatus());
+        assertEquals(200, llamar(f, "POST", "/api/auth/olvide-password", "1.1.1.1").getStatus());
+        assertEquals(429, llamar(f, "POST", "/api/auth/registro", "1.1.1.1").getStatus());
+        assertEquals(200, llamar(f, "GET", "/api/reportes/mios", "1.1.1.1").getStatus());
+    }
+
+    @Test
+    void con_sesion_el_limite_general_es_por_usuario_y_no_por_direccion() throws Exception {
+        var f = filtro(2, 100, 100, 100);
+        try {
+            for (int i = 0; i < 2; i++) {
+                autenticar(1);
+                assertEquals(200, llamar(f, "GET", "/api/reportes/mios", "9.9.9.9").getStatus());
+            }
+            autenticar(1);
+            assertEquals(429, llamar(f, "GET", "/api/reportes/mios", "9.9.9.9").getStatus());
+            // otra persona detras de la misma direccion (un proxy) conserva su cupo
+            autenticar(2);
+            assertEquals(200, llamar(f, "GET", "/api/reportes/mios", "9.9.9.9").getStatus());
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
+    }
+
+    private static void autenticar(int idSeguridad) {
+        var u = new UsuarioAutenticado(null, idSeguridad, "u" + idSeguridad, "U", "u@x.ec", java.util.Set.of("CIUDAD"), false);
+        org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(u, null, java.util.List.of()));
     }
 
     @Test

@@ -27,9 +27,10 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthenticationFilter jwtFilter,
                                            @Qualifier("alertaQuitoCors") CorsConfigurationSource cors,
-                                           @Value("${app.limites.general-por-minuto:300}") int generalPorMinuto,
+                                           @Value("${app.limites.general-por-minuto:60}") int generalPorMinuto,
                                            @Value("${app.limites.cuentas-por-minuto:20}") int cuentasPorMinuto,
-                                           @Value("${app.limites.reportes-por-hora:10}") int reportesPorHora,
+                                           @Value("${app.limites.reportes-por-hora:5}") int reportesPorHora,
+                                           @Value("${app.limites.login-por-minuto:5}") int loginPorMinuto,
                                            @Value("${app.seguridad.publicos:}") List<String> publicos)
             throws Exception {
         http
@@ -50,7 +51,7 @@ public class SecurityConfig {
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class)
                 // Despues del JWT, para poder limitar los reportes por usuario y no solo por IP.
                 .addFilterAfter(new LimiteSolicitudesFilter(
-                        new LimiteSolicitudesFilter.Limites(generalPorMinuto, cuentasPorMinuto, reportesPorHora)),
+                        new LimiteSolicitudesFilter.Limites(generalPorMinuto, cuentasPorMinuto, reportesPorHora, loginPorMinuto)),
                         JwtAuthenticationFilter.class);
         return http.build();
     }

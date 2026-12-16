@@ -12,15 +12,15 @@ class SeguimientoReporteTest {
     private static final LocalDateTime AHORA = LocalDateTime.of(2026, 12, 11, 12, 0);
 
     @Test
-    void una_emergencia_sin_tomar_pasa_a_sin_respuesta_a_la_hora() {
-        assertFalse(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, true, AHORA.minusMinutes(59), AHORA));
-        assertTrue(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, true, AHORA.minusHours(1), AHORA));
+    void una_emergencia_sin_tomar_pasa_a_sin_respuesta_a_los_30_minutos() {
+        assertFalse(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, true, AHORA.minusMinutes(29), AHORA));
+        assertTrue(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, true, AHORA.minusMinutes(30), AHORA));
     }
 
     @Test
-    void un_reporte_normal_espera_24_horas() {
-        assertFalse(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, false, AHORA.minusHours(23), AHORA));
-        assertTrue(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, false, AHORA.minusHours(24), AHORA));
+    void un_reporte_normal_espera_48_horas() {
+        assertFalse(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, false, AHORA.minusHours(47), AHORA));
+        assertTrue(SeguimientoReporte.sinRespuesta(EstadoReporte.REGISTRADO, false, AHORA.minusHours(48), AHORA));
     }
 
     @Test
