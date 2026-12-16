@@ -1,6 +1,13 @@
 {
-  "/api": {
-    "target": "http://localhost:8080",
-    "secure": false
+  "/api/auth": { "target": "http://localhost:8081", "secure": false },
+  "/api/admin/usuarios": { "target": "http://localhost:8081", "secure": false },
+  "/api/tipos-incidente": { "target": "http://localhost:8082", "secure": false },
+  "/api/entidades": { "target": "http://localhost:8082", "secure": false },
+  "/api/admin/mantenimiento": { "target": "http://localhost:8082", "secure": false },
+  "/api": { "target": "http://localhost:8080", "secure": false },
+  "/chatbot": {
+    "target": "http://localhost:8001",
+    "secure": false,
+    "pathRewrite": { "^/chatbot": "" }
   }
 }

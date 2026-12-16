@@ -200,7 +200,51 @@ def main():
     estado, _ = llamar("POST", BASE + "/auth/restablecer-password", {"token": token, "passwordNueva": "OtraClave2026*"})
     comprobar("el enlace no se puede usar dos veces", estado == 400, estado)
 
-    print("11. Limpieza: se deja todo como estaba")
+    print("11. Los microservicios trabajando juntos")
+    # La cedula vive en identidad y el listado de funcionarios (reportes) la pide por HTTP.
+    _, lista = llamar("GET", BASE + "/admin/funcionarios", token=admin)
+    mio = next(f for f in lista if f["usuario"] == login)
+    comprobar("el listado de funcionarios (reportes) trae la cedula que guarda identidad", mio["cedula"] == "1700000098", mio)
+    # La auditoria junta dos bases: la de negocio (reportes) y la de seguridad (identidad).
+    _, aud = llamar("GET", BASE + "/admin/auditoria?usuario=admin", token=admin)
+    comprobar("la lista de tablas auditadas junta las dos bases", {"ENTIDAD", "USUARIO"} <= set(aud["tablas"]), aud["tablas"])
+    _, seg = llamar("GET", BASE + "/admin/auditoria?tabla=USUARIO&usuario=admin", token=admin)
+    comprobar("los cambios de cuentas (base de seguridad) salen de identidad a nombre de admin",
+              seg["items"] and all(f["origen"] == "SEGURIDAD" and f["usuario"] == "admin" for f in seg["items"]), seg["items"][:2])
+    estado, hist = llamar("GET", BASE + "/admin/auditoria/historial?origen=SEGURIDAD&tabla=USUARIO&idRegistro=1", token=admin)
+    comprobar("el historial de seguridad se pide a identidad y responde", estado == 200 and isinstance(hist, list), hist)
+    # El token lo firma identidad y los otros dos servicios lo aceptan; sin token ninguno responde.
+    for ruta in ("/admin/usuarios?q=admin", "/admin/mantenimiento/entidades", "/admin/estadisticas"):
+        estado, _ = llamar("GET", BASE + ruta, token=admin)
+        sin, _ = llamar("GET", BASE + ruta)
+        comprobar("%s: responde con el token de identidad y exige token" % ruta, estado == 200 and sin in (401, 403), (estado, sin))
+    # La API entre servicios no sale por la web.
+    estado, _ = llamar("GET", BASE + "/interno/cuentas/1", token=admin)
+    comprobar("la API interna entre servicios no se publica hacia el navegador", estado == 404, estado)
+    # Un ciudadano nuevo se registra en identidad y su ficha se crea sola la primera vez que usa reportes.
+    nuevo = "mic" + uuid.uuid4().hex[:6]
+    llamar("POST", BASE + "/auth/registro", {"nombreCompleto": "Ciudadano Micro", "cedula": "1712345678",
+                                              "correo": nuevo + "@x.ec", "usuario": nuevo, "password": "ClaveInicial2026*"})
+    codigo = None
+    for _ in range(10):   # el codigo de 6 digitos le llega por correo (Mailpit)
+        _, buzon = llamar("GET", MAILPIT + "/search?query=to:" + nuevo + "@x.ec")
+        if buzon["messages_count"] >= 1:
+            _, mensaje = llamar("GET", MAILPIT + "/message/" + buzon["messages"][0]["ID"])
+            coincide = re.search(r"\b(\d{6})\b", mensaje["Text"])
+            codigo = coincide.group(1) if coincide else None
+            break
+        time.sleep(0.5)
+    comprobar("le llega el codigo de verificacion por correo", codigo is not None)
+    estado, _ = llamar("POST", BASE + "/auth/verificar-correo", {"usuario": nuevo, "codigo": codigo})
+    comprobar("verifica su correo con el codigo", estado == 200, estado)
+    estado, sesion = llamar("POST", BASE + "/auth/login", {"usuario": nuevo, "password": "ClaveInicial2026*"})
+    comprobar("el ciudadano nuevo entra (identidad)", estado == 200, sesion)
+    estado, mios = llamar("GET", BASE + "/reportes/mios", token=sesion["token"])
+    comprobar("y reportes lo atiende sin que nadie le haya creado la ficha antes", estado == 200 and mios == [], (estado, mios))
+    estado, _ = llamar("GET", BASE + "/admin/estadisticas", token=sesion["token"])
+    comprobar("un ciudadano no ve las estadisticas del administrador", estado == 403, estado)
+
+    print("12. Limpieza: se deja todo como estaba")
     llamar("PATCH", BASE + "/admin/funcionarios/%d/estado" % mio["id"], {"activo": False}, admin)
     llamar("PATCH", BASE + "/admin/mantenimiento/tipos-incidente/%d/estado" % tip["id"], {"activo": False}, admin)
     estado, _ = llamar("PATCH", BASE + "/admin/mantenimiento/entidades/%d/estado" % ent["id"], {"activo": False}, admin)

@@ -1,7 +1,7 @@
 @echo off
 rem ---------------------------------------------------------------------------
 rem  ALERTA QUITO - ENCENDER EL SISTEMA (doble clic)
-rem  Abre Docker Desktop si hace falta, levanta las bases, el servicio, la web y
+rem  Abre Docker Desktop si hace falta, levanta las bases, los 4 microservicios, la web y
 rem  el buzon de pruebas, y abre el navegador. La primera vez tarda varios minutos
 rem  porque compila todo; las siguientes son mucho mas rapidas.
 rem  Uso por consola:  iniciar.bat auto   (sin pausas ni navegador)
@@ -35,7 +35,7 @@ docker compose up -d --build --wait --wait-timeout 600
 if errorlevel 1 (
     echo.
     echo *** ALGO FALLO al levantar el sistema. Revise los mensajes de arriba. ***
-    echo Para ver el detalle:  docker compose logs servicio
+    echo Para ver el detalle:  docker compose logs identidad  (o catalogo, reportes, chatbot)
     if not "%1"=="auto" pause
     exit /b 1
 )
