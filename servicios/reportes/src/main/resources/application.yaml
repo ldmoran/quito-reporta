@@ -1,0 +1,42 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+
+spring:
+  application:
+    name: alerta-quito-reportes
+  # Base de NEGOCIO (reportes, entidades, funcionarios)  -> base-de-datos/reset_bd.sql
+  datasource:
+    url: ${NEGOCIO_DB_URL:jdbc:postgresql://localhost:5432/alerta_quito}
+    username: ${NEGOCIO_DB_USUARIO:postgres}
+    password: ${NEGOCIO_DB_CLAVE:postgres}
+  jpa:
+    open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+app:
+  jwt:
+    # El MISMO secreto que identidad: aqui solo se verifica el token.
+    secreto: ${JWT_SECRETO:cambiar-este-secreto-en-produccion-alerta-quito-2026}
+    expiracion-minutos: ${JWT_EXPIRACION_MINUTOS:120}
+  almacenamiento:
+    directorio: ${DIRECTORIO_EVIDENCIAS:./evidencias}
+  # Limite de solicitudes (ventana deslizante en memoria). Ver LimiteSolicitudesFilter.
+  limites:
+    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:300}
+    cuentas-por-minuto: ${LIMITE_CUENTAS_POR_MINUTO:20}
+    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:10}
+  # Donde esta el servicio de identidad (cuentas de los funcionarios, parte de la auditoria).
+  identidad:
+    url: ${IDENTIDAD_URL:http://localhost:8081}
+  cors:
+    origenes-permitidos: ${CORS_ORIGENES:http://localhost:4200}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

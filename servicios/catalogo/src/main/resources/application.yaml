@@ -1,0 +1,32 @@
+server:
+  port: ${PORT:8080}
+  forward-headers-strategy: ${FORWARD_HEADERS:none}
+
+spring:
+  application:
+    name: alerta-quito-catalogo
+  # Base de NEGOCIO (compartida con reportes)  -> base-de-datos/reset_bd.sql
+  datasource:
+    url: ${NEGOCIO_DB_URL:jdbc:postgresql://localhost:5432/alerta_quito}
+    username: ${NEGOCIO_DB_USUARIO:postgres}
+    password: ${NEGOCIO_DB_CLAVE:postgres}
+  jpa:
+    open-in-view: false
+
+app:
+  jwt:
+    # El MISMO secreto que identidad: aqui solo se verifica el token.
+    secreto: ${JWT_SECRETO:cambiar-este-secreto-en-produccion-alerta-quito-2026}
+    expiracion-minutos: ${JWT_EXPIRACION_MINUTOS:120}
+  limites:
+    general-por-minuto: ${LIMITE_GENERAL_POR_MINUTO:300}
+    cuentas-por-minuto: ${LIMITE_CUENTAS_POR_MINUTO:20}
+    reportes-por-hora: ${LIMITE_REPORTES_POR_HORA:10}
+  cors:
+    origenes-permitidos: ${CORS_ORIGENES:http://localhost:4200}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

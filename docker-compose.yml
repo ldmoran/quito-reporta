@@ -3,7 +3,7 @@
 #     docker compose up --build
 #
 #   Interfaz ........ http://localhost:4200
-#   API ............. http://localhost:8080/actuator/health
+#   Servicios Java .. http://localhost:8081 (identidad) · :8082 (catalogo) · :8080 (reportes)   /actuator/health
 #   Asistente ....... http://localhost:8001/salud   (microservicio en Python; la web lo usa en /chatbot/)
 #   Correos de prueba http://localhost:8025   (Mailpit: aqui "llegan" las claves temporales)
 #   Bases (DBeaver) . localhost:5432 -> alerta_quito
@@ -53,22 +53,25 @@ services:
       - "8025:8025"   # interfaz web
       - "1025:1025"   # SMTP
 
-  servicio:
-    build: ./alerta-quito-servicio
+  # Microservicios 1-3 (Java, el mismo Dockerfile con otro SERVICIO). Comparten el secreto del JWT: identidad firma
+  # el token y los otros dos solo lo verifican.
+  identidad:
+    build:
+      context: ./servicios
+      args:
+        SERVICIO: identidad
     depends_on:
       db-seguridad:
         condition: service_healthy
-      db-negocio:
-        condition: service_healthy
     environment:
-      NEGOCIO_DB_URL: jdbc:postgresql://db-negocio:5432/alerta_quito
-      NEGOCIO_DB_USUARIO: postgres
-      NEGOCIO_DB_CLAVE: postgres
       SEGURIDAD_DB_URL: jdbc:postgresql://db-seguridad:5432/alerta_quito_seguridad
       SEGURIDAD_DB_USUARIO: postgres
       SEGURIDAD_DB_CLAVE: postgres
       JWT_SECRETO: ${JWT_SECRETO:-clave-solo-para-desarrollo-local-de-alerta-quito-2026}
+      OTP_PEPPER: ${OTP_PEPPER:-solo-desarrollo-cambiar-en-produccion-32chars}
       CORS_ORIGENES: http://localhost:4200
+      LIMITE_GENERAL_POR_MINUTO: ${LIMITE_GENERAL_POR_MINUTO:-300}
+      LIMITE_CUENTAS_POR_MINUTO: ${LIMITE_CUENTAS_POR_MINUTO:-20}
       # Correo: por defecto Mailpit (buzon falso). Para correo real copie .env.example a .env y complete SMTP_*.
       CORREO_HABILITADO: ${CORREO_HABILITADO:-true}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
@@ -79,6 +82,46 @@ services:
       SMTP_CLAVE: ${SMTP_CLAVE:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-no-reply@alertaquito.ec}
       URL_SISTEMA: ${URL_SISTEMA:-http://localhost:4200}
+    ports:
+      - "8081:8080"
+
+  catalogo:
+    build:
+      context: ./servicios
+      args:
+        SERVICIO: catalogo
+    depends_on:
+      db-negocio:
+        condition: service_healthy
+    environment:
+      NEGOCIO_DB_URL: jdbc:postgresql://db-negocio:5432/alerta_quito
+      NEGOCIO_DB_USUARIO: postgres
+      NEGOCIO_DB_CLAVE: postgres
+      JWT_SECRETO: ${JWT_SECRETO:-clave-solo-para-desarrollo-local-de-alerta-quito-2026}
+      CORS_ORIGENES: http://localhost:4200
+      LIMITE_GENERAL_POR_MINUTO: ${LIMITE_GENERAL_POR_MINUTO:-300}
+    ports:
+      - "8082:8080"
+
+  reportes:
+    build:
+      context: ./servicios
+      args:
+        SERVICIO: reportes
+    depends_on:
+      db-negocio:
+        condition: service_healthy
+      identidad:
+        condition: service_healthy
+    environment:
+      NEGOCIO_DB_URL: jdbc:postgresql://db-negocio:5432/alerta_quito
+      NEGOCIO_DB_USUARIO: postgres
+      NEGOCIO_DB_CLAVE: postgres
+      IDENTIDAD_URL: http://identidad:8080
+      JWT_SECRETO: ${JWT_SECRETO:-clave-solo-para-desarrollo-local-de-alerta-quito-2026}
+      CORS_ORIGENES: http://localhost:4200
+      LIMITE_GENERAL_POR_MINUTO: ${LIMITE_GENERAL_POR_MINUTO:-300}
+      LIMITE_REPORTES_POR_HORA: ${LIMITE_REPORTES_POR_HORA:-10}
     ports:
       - "8080:8080"
     volumes:
@@ -94,7 +137,11 @@ services:
   interfaz:
     build: ./alerta-quito-interfaz
     depends_on:
-      servicio:
+      identidad:
+        condition: service_healthy
+      catalogo:
+        condition: service_healthy
+      reportes:
         condition: service_healthy
       chatbot:
         condition: service_healthy

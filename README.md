@@ -11,7 +11,13 @@ Proyecto de Construcción y Evolución de Software (ESPE, NRC 36846) · *Propues
 
 ```
 AlertaQuito/
-├── alerta-quito-servicio/    Spring Boot 3 · Java 21 · JPA · Spring Security + JWT   (lógica y API REST)
+├── servicios/                Maven multi-módulo · Spring Boot 3 · Java 21 · JPA · JWT   (3 microservicios Java)
+│   ├── comun/                  errores, seguridad JWT y límite de solicitudes que comparten los tres
+│   ├── modelo-negocio/         entidades y repositorios de la base de negocio (los usan catálogo y reportes)
+│   ├── identidad/              microservicio 1: cuentas, login, verificación, recuperación de clave
+│   ├── catalogo/               microservicio 2: tipos de incidente y entidades, y su mantenimiento
+│   └── reportes/               microservicio 3: reportes, bandeja, fotos, funcionarios, estadísticas, auditoría
+├── alerta-quito-chatbot/     FastAPI · Python 3.12                                   (microservicio 4: asistente de ayuda)
 ├── alerta-quito-interfaz/    Angular 19 · Leaflet                                    (pantallas)
 ├── base-de-datos/
 │   ├── reset_seguridad.sql   BD de seguridad: usuarios, perfiles, intentos de acceso (el "login")
@@ -25,11 +31,49 @@ AlertaQuito/
 └── .github/workflows/ci.yml  Pipeline: pruebas + build + sistema completo
 ```
 
-### Arquitectura (MVC por capas, igual que SGFDM)
+### Arquitectura: 4 microservicios, 2 lenguajes, 2 bases PostgreSQL
 
-`controller` (REST) → `service` / `service/impl` → `repository` → `entity`, con `dto`, `config`, `auth` y `exception`.
-La **vista** es Angular, que consume la API. Hay **dos bases de datos**, cada una con su `DataSource`, `EntityManager`
-y transacciones propias (`NegocioDataSourceConfig`, `SeguridadDataSourceConfig`):
+```
+                       navegador ──► nginx (interfaz Angular, mismo origen, sin CORS)
+                                       │ reparte por ruta
+          ┌──────────────┬─────────────┼──────────────┬───────────────────┐
+   /api/auth/**   /api/tipos-incidente  /api/** (el resto)           /chatbot/**
+   /api/admin/usuarios**  /api/entidades                                  │
+          │      /api/admin/mantenimiento/**      │                       │
+     IDENTIDAD         CATALOGO              REPORTES                ASISTENTE
+     (Java)            (Java)                (Java)                  (Python)
+          │                │                    │  ▲                      │
+          │                └─────┬──────────────┘  │ HTTP con el token    sin base
+   BD seguridad            BD negocio              │ del administrador
+ alerta_quito_seguridad    alerta_quito ◄──────────┘ (cuentas de funcionarios, auditoría)
+```
+
+| Servicio | Lenguaje | Base | Qué hace |
+|---|---|---|---|
+| **identidad** | Java | `alerta_quito_seguridad` | cuentas, login (emite el JWT), registro con código por correo, olvidé mi clave, bloqueo, buscador y desbloqueo de usuarios |
+| **catalogo** | Java | `alerta_quito` | tipos de incidente y entidades que atienden, y su mantenimiento por el administrador |
+| **reportes** | Java | `alerta_quito` | reportes, bandeja, fotos, funcionarios designados a cada entidad, estadísticas, auditoría |
+| **asistente** | Python | ninguna | responde preguntas frecuentes por reglas, sin IA de pago y sin guardar lo que se escribe |
+
+Cómo se llevan entre sí:
+
+* **El token lo firma solo identidad.** Catálogo y reportes únicamente lo *verifican* con el mismo secreto (`JWT_SECRETO`); no
+  consultan a identidad en cada solicitud. El token trae usuario, nombre, correo y perfiles.
+* **La ficha del ciudadano** (tabla `usuario` de negocio) ya no la crea el login: reportes la crea sola la primera vez que la
+  persona llega con su token.
+* **Reportes y catálogo comparten la base de negocio** a propósito: los triggers de la base derivan cada reporte según el
+  catálogo de tipos y entidades, y eso exige que estén en la misma base. Identidad nunca la toca.
+* **Cuando el administrador crea o edita un funcionario**, reportes le pide la cuenta a identidad por HTTP
+  (`/api/interno/cuentas`, reenviando el token del administrador, que identidad vuelve a validar) y guarda la designación a una
+  entidad. Son dos servicios sin transacción común: si falla la designación, reportes deshace la cuenta (compensación). Si
+  identidad no responde, el administrador recibe un aviso claro (503).
+* **La auditoría** junta la base de negocio (reportes) con la de seguridad (identidad, `/api/interno/auditoria`). Si identidad
+  no responde, avisa en lugar de mostrarse incompleta como si estuviera completa.
+* `/api/interno/**` es solo entre servicios: el proxy web responde 404 y no sale hacia el navegador.
+
+Cada servicio Java sigue el mismo diseño en capas que el SGFDM: `controller` (REST) → `service` → `repository` → `entity`, con
+`dto`, `config`, `auth` y `exception`. Se compilan y prueban juntos con `mvn verify` dentro de `servicios/`, y se empaquetan con
+**un solo Dockerfile** (`--build-arg SERVICIO=identidad|catalogo|reportes`).
 
 | Base | Script | Qué guarda |
 |---|---|---|
@@ -54,7 +98,7 @@ direcciones y pulse Enter.
 | **Apagarlo** conservando los datos | `detener.bat` | `docker compose stop` |
 | **Borrar los datos** y dejar las bases como nuevas | `reiniciar-bases.bat` | `python scripts/reiniciar_bases.py` |
 | Ver si todo funciona de punta a punta | | `python scripts/prueba_humo.py` |
-| Ver los mensajes del servicio (si algo falla) | | `docker compose logs servicio` |
+| Ver los mensajes de un servicio (si algo falla) | | `docker compose logs identidad` (o `catalogo`, `reportes`, `chatbot`) |
 | Ver qué está corriendo | | `docker compose ps` |
 | Apagar **y borrar** contenedores y discos | | `docker compose down -v` |
 
@@ -106,8 +150,11 @@ cierre la sesión (*Salir*) del navegador: los usuarios se volvieron a crear.
 
 1. Dos bases Postgres (por ejemplo las de `docker compose up db-seguridad db-negocio`) o crearlas a mano y ejecutar
    en DBeaver `reset_seguridad.sql` y `reset_bd.sql` (Execute script · Alt+X) cada una en su base.
-2. Servicio: `cd alerta-quito-servicio && mvn spring-boot:run`
-3. Interfaz: `cd alerta-quito-interfaz && npm install && npm start` (el proxy envía `/api` al puerto 8080).
+2. Los tres servicios Java, cada uno en su consola, desde `servicios/` (identidad y catálogo necesitan sus puertos distintos):
+   `mvn -pl identidad -am spring-boot:run -Dspring-boot.run.jvmArguments="-Dserver.port=8081"`,
+   `mvn -pl catalogo -am spring-boot:run -Dspring-boot.run.jvmArguments="-Dserver.port=8082"` y
+   `mvn -pl reportes -am spring-boot:run -Dspring-boot.run.jvmArguments="-Dserver.port=8080 -Dapp.identidad.url=http://localhost:8081"`.
+3. Interfaz: `cd alerta-quito-interfaz && npm install && npm start` (el proxy reparte `/api` entre 8081, 8082 y 8080, y `/chatbot` al 8001).
 
 ## Diseño y marca
 
@@ -174,7 +221,7 @@ de recuperación por otro medio.
 
 `alerta-quito-chatbot/` es un servicio aparte (FastAPI, Python 3.12) que responde preguntas frecuentes del sistema: cómo reportar,
 emergencias y el 911, la foto, la ubicación, los estados, la cuenta y la contraseña. Es el segundo lenguaje de la arquitectura de
-microservicios (los demás van en Java).
+microservicios (los otros tres van en Java).
 
 - **Sin IA de pago, sin base de datos y sin estado:** busca por reglas en una base de conocimiento (`app/conocimiento.py`) y no
   guarda ni registra lo que escribe la persona.
@@ -236,13 +283,14 @@ del SGFDM), así la auditoría dice **quién** hizo el cambio y no solo "postgre
 ## Pruebas
 
 ```bash
-cd alerta-quito-servicio && mvn verify      # unitarias + integración (Testcontainers, requiere Docker)
+cd servicios && mvn verify                  # los 3 servicios: unitarias + integración (Testcontainers, requiere Docker)
 cd alerta-quito-interfaz && npm test        # Karma/Jasmine (Chrome)
 python scripts/prueba_humo.py               # extremo a extremo (con docker compose arriba)
 ```
 
-La prueba de integración (`FlujoReportesIT`) levanta **dos Postgres reales** y les carga los mismos `reset_*.sql`, de modo
-que los triggers se prueban de verdad: bache solo a la EPMMOP, asalto con prioridad máxima, resolver sin foto, reporte
+Cada servicio tiene su prueba de integración (`IdentidadIT`, `CatalogoIT`, `ReportesIT`): levantan **Postgres reales** y les
+cargan los mismos `reset_*.sql`, de modo que los triggers se prueban de verdad (en `ReportesIT` identidad se simula con un
+servidor HTTP mínimo; lo que cruza servicios de verdad lo cubre `prueba_humo.py`). Entre todas cubren: bache solo a la EPMMOP, asalto con prioridad máxima, resolver sin foto, reporte
 fuera de Quito, bloqueo, clave temporal, recuperación de contraseña por enlace, mantenimiento de entidades, tipos y
 funcionarios (con altas, bajas y ediciones), auditoría con el usuario correcto, etc.
 

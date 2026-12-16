@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: alerta-quito-servicio
+        working-directory: servicios
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -35,28 +35,29 @@ jobs:
       - name: Fijar la version del API de Docker para Testcontainers
         run: echo "api.version=1.44" > ~/.docker-java.properties
       # verify = pruebas unitarias (surefire) + integracion con Testcontainers (failsafe).
-      # El runner trae Docker, asi que levanta dos Postgres reales con los reset_*.sql.
+      # El runner trae Docker, asi que levanta Postgres reales con los reset_*.sql. Compila y prueba los tres
+      # servicios (identidad, catalogo, reportes) y las bibliotecas que comparten.
       - name: Compilar y probar
         run: mvn -B verify
       - name: Mostrar el detalle de las pruebas que fallaron
         if: failure()
         run: |
-          for f in target/failsafe-reports/*.txt target/surefire-reports/*.txt; do
+          for f in */target/failsafe-reports/*.txt */target/surefire-reports/*.txt; do
             if grep -q -E "FAILURE|ERROR" "$f" 2>/dev/null; then
               echo "=================== $f"
               head -c 6000 "$f"
             fi
           done
           echo "=================== causas (primeras)"
-          grep -h -m3 -E "Caused by|ExceptionInInitializerError|Could not find a valid Docker|Container startup failed" target/failsafe-reports/*.txt 2>/dev/null | head -12
+          grep -h -m3 -E "Caused by|ExceptionInInitializerError|Could not find a valid Docker|Container startup failed" */target/failsafe-reports/*.txt 2>/dev/null | head -12
       - name: Subir reportes de pruebas
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: reportes-servicio
+          name: reportes-servicios
           path: |
-            alerta-quito-servicio/target/surefire-reports
-            alerta-quito-servicio/target/failsafe-reports
+            servicios/*/target/surefire-reports
+            servicios/*/target/failsafe-reports
 
   interfaz:
     name: Interfaz (Angular) - pruebas y build
@@ -100,7 +101,7 @@ jobs:
     needs: [servicio, interfaz, asistente]
     steps:
       - uses: actions/checkout@v4
-      - name: Levantar bases, servicio, interfaz y Mailpit
+      - name: Levantar bases, los 4 microservicios, la interfaz y Mailpit
         run: docker compose up -d --build --wait --wait-timeout 300
       - name: Prueba de humo de extremo a extremo
         run: python3 scripts/prueba_humo.py

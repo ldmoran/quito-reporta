@@ -6,6 +6,8 @@
 #
 # Notas:
 #  - Render ofrece PostgreSQL administrado (no MySQL), por eso el proyecto usa Postgres.
+#  - Son DOS bases (seguridad y negocio); son 4 microservicios (identidad, catalogo, reportes en Java y el asistente en Python).
+#  - Las dos bases NO pueden vivir en Render gratis mas de 30 dias: pensar en Neon/Supabase para las bases.
 #  - Son DOS bases (seguridad y negocio). En el plan gratuito solo hay 1 base por
 #    cuenta: o se paga la segunda, o se usa una sola instancia con las dos bases
 #    creadas a mano (CREATE DATABASE) y se corre cada reset_*.sql con DBeaver/psql.
@@ -26,18 +28,22 @@
 #     plan: basic-256mb        # la segunda base ya no entra en el plan gratuito
 #
 # services:
+#   # Microservicios 1-3 (Java). El MISMO Dockerfile; cambia el argumento SERVICIO. El contexto es servicios/.
 #   - type: web
-#     name: alerta-quito-servicio
+#     name: alerta-quito-identidad
 #     runtime: docker
-#     dockerfilePath: ./alerta-quito-servicio/Dockerfile
-#     dockerContext: ./alerta-quito-servicio
+#     dockerfilePath: ./servicios/Dockerfile
+#     dockerContext: ./servicios
+#     dockerBuildArgs: [SERVICIO=identidad]     # (si el Blueprint no admite args: un Dockerfile por servicio)
 #     healthCheckPath: /actuator/health
 #     envVars:
-#       - key: NEGOCIO_DB_URL
-#         fromDatabase: { name: alerta-quito-negocio, property: connectionString }   # ajustar a formato jdbc:
 #       - key: SEGURIDAD_DB_URL
-#         fromDatabase: { name: alerta-quito-seguridad, property: connectionString } # ajustar a formato jdbc:
+#         fromDatabase: { name: alerta-quito-seguridad, property: connectionString }   # ajustar a formato jdbc:
+#       # El MISMO valor en los tres servicios Java: identidad firma el token, los otros solo lo verifican.
 #       - key: JWT_SECRETO
+#         sync: false
+#       # Secreto del codigo de verificacion de la cuenta (HMAC). Solo identidad.
+#       - key: OTP_PEPPER
 #         generateValue: true
 #       - key: CORS_ORIGENES
 #         value: https://alerta-quito-interfaz.onrender.com
@@ -45,9 +51,6 @@
 #         value: https://alerta-quito-interfaz.onrender.com
 #       - key: CORREO_HABILITADO
 #         value: "true"
-#       # Secreto del codigo de verificacion de la cuenta (HMAC). Que Render lo genere.
-#       - key: OTP_PEPPER
-#         generateValue: true
 #       # Detras del proxy de Render, para que el limite de solicitudes use la IP real del cliente.
 #       - key: FORWARD_HEADERS
 #         value: native
@@ -66,6 +69,42 @@
 #         sync: false
 #       - key: CORREO_REMITENTE
 #         sync: false
+#
+#   - type: web
+#     name: alerta-quito-catalogo
+#     runtime: docker
+#     dockerfilePath: ./servicios/Dockerfile
+#     dockerContext: ./servicios
+#     dockerBuildArgs: [SERVICIO=catalogo]
+#     healthCheckPath: /actuator/health
+#     envVars:
+#       - key: NEGOCIO_DB_URL
+#         fromDatabase: { name: alerta-quito-negocio, property: connectionString }   # ajustar a formato jdbc:
+#       - key: JWT_SECRETO
+#         sync: false
+#       - key: CORS_ORIGENES
+#         value: https://alerta-quito-interfaz.onrender.com
+#       - key: FORWARD_HEADERS
+#         value: native
+#
+#   - type: web
+#     name: alerta-quito-reportes
+#     runtime: docker
+#     dockerfilePath: ./servicios/Dockerfile
+#     dockerContext: ./servicios
+#     dockerBuildArgs: [SERVICIO=reportes]
+#     healthCheckPath: /actuator/health
+#     envVars:
+#       - key: NEGOCIO_DB_URL
+#         fromDatabase: { name: alerta-quito-negocio, property: connectionString }   # ajustar a formato jdbc:
+#       - key: IDENTIDAD_URL
+#         value: https://alerta-quito-identidad.onrender.com
+#       - key: JWT_SECRETO
+#         sync: false
+#       - key: CORS_ORIGENES
+#         value: https://alerta-quito-interfaz.onrender.com
+#       - key: FORWARD_HEADERS
+#         value: native
 #       # Las fotos se pierden en cada despliegue (disco efimero): para produccion montar un Disk o usar S3.
 #
 #   # Microservicio 4: asistente de ayuda (Python). Sin base de datos. Plan gratuito: se duerme a los 15 min.
@@ -82,8 +121,13 @@
 #     dockerfilePath: ./alerta-quito-interfaz/Dockerfile
 #     dockerContext: ./alerta-quito-interfaz
 #     envVars:
-#       - key: API_UPSTREAM
-#         value: https://alerta-quito-servicio.onrender.com
+#       # El proxy reparte /api entre los tres servicios Java por ruta (ver nginx.conf).
+#       - key: IDENTIDAD_UPSTREAM
+#         value: https://alerta-quito-identidad.onrender.com
+#       - key: CATALOGO_UPSTREAM
+#         value: https://alerta-quito-catalogo.onrender.com
+#       - key: REPORTES_UPSTREAM
+#         value: https://alerta-quito-reportes.onrender.com
 #       # La barra final es necesaria: quita el prefijo /chatbot/ al reenviar.
 #       - key: CHATBOT_UPSTREAM
 #         value: https://alerta-quito-chatbot.onrender.com/
