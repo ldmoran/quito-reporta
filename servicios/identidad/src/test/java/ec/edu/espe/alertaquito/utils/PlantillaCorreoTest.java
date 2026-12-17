@@ -26,6 +26,25 @@ class PlantillaCorreoTest {
     }
 
     @Test
+    void verificacionMuestraElCodigoYSuVigencia() {
+        String html = PlantillaCorreo.verificacion("Ana Perez", "482915", 10);
+
+        assertTrue(html.contains("482915"));
+        assertTrue(html.contains("10 minutos"));
+        assertTrue(html.contains("ALERTA QUITO"));
+    }
+
+    @Test
+    void suspensionIndicaLaCuentaYCuantosReportesFalsosTiene() {
+        String html = PlantillaCorreo.suspension("Admin", "http://localhost:4200", "ana.perez", "Ana <Perez>", 3);
+
+        assertTrue(html.contains("ana.perez"));
+        assertTrue(html.contains("3"));
+        assertTrue(html.contains("Ana &lt;Perez&gt;"), "el nombre se escapa");
+        assertFalse(html.contains("Ana <Perez>"));
+    }
+
+    @Test
     void escapaElTextoVariableParaEvitarInyeccionDeHtml() {
         String html = PlantillaCorreo.credenciales("<script>alert(1)</script>", "http://x", "u\"><b>", "c&d");
 

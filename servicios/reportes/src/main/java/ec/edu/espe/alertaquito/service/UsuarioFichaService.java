@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * Mantiene en la base de negocio la ficha de cada persona que usa este servicio. Antes la creaba el login; ahora el
@@ -35,7 +36,7 @@ public class UsuarioFichaService {
             ficha = new Usuario();
             ficha.setIdUsuarioSeguridad(u.idUsuarioSeguridad());
         } else if (igual(ficha, u) && ficha.getUltimoAcceso() != null
-                && Duration.between(ficha.getUltimoAcceso(), ahora).compareTo(REFRESCO) < 0) {
+                && Duration.between(ficha.getUltimoAcceso().atZone(ZoneId.systemDefault()), ahora.atZone(ZoneId.systemDefault())).compareTo(REFRESCO) < 0) {
             return ficha.getIdUsuario();
         }
         ficha.setUsuario(u.usuario());

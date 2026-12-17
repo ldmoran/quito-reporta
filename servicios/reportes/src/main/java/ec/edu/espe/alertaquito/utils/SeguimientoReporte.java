@@ -4,6 +4,7 @@ import ec.edu.espe.alertaquito.entity.negocio.EstadoReporte;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 /**
  * Seguimiento de los reportes que siguen sin respuesta.
@@ -18,6 +19,9 @@ public final class SeguimientoReporte {
     public static final Duration PLAZO_EMERGENCIA = Duration.ofMinutes(30);
     public static final Duration PLAZO_NORMAL = Duration.ofHours(48);
 
+    /** Zona con la que se interpretan las fechas guardadas (las mismas que genera LocalDateTime.now()). */
+    private static final ZoneId ZONA = ZoneId.systemDefault();
+
     private SeguimientoReporte() {
     }
 
@@ -31,7 +35,7 @@ public final class SeguimientoReporte {
         if (estado != EstadoReporte.REGISTRADO || creado == null) {
             return false;
         }
-        return Duration.between(creado, ahora).compareTo(plazo(emergencia)) >= 0;
+        return Duration.between(creado.atZone(ZONA), ahora.atZone(ZONA)).compareTo(plazo(emergencia)) >= 0;
     }
 
     /** Horas completas desde la creación; 0 si no aplica. */
@@ -39,6 +43,6 @@ public final class SeguimientoReporte {
         if (estado != EstadoReporte.REGISTRADO || creado == null) {
             return 0;
         }
-        return Math.max(0, Duration.between(creado, ahora).toHours());
+        return Math.max(0, Duration.between(creado.atZone(ZONA), ahora.atZone(ZONA)).toHours());
     }
 }

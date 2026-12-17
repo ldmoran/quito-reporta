@@ -113,6 +113,39 @@ class CorreoServiceTest {
     }
 
     @Test
+    void elAvisoDeSuspensionLlegaAlAdministradorConLosDatosDeLaCuenta() throws Exception {
+        conServidor();
+
+        boolean enviado = servicio(true).enviarAvisoSuspension("admin@quito.ec", "Admin", "ana.perez", "Ana Perez", 3);
+
+        assertTrue(enviado);
+        MimeMessage m = enviado();
+        assertEquals("admin@quito.ec", ((InternetAddress) m.getAllRecipients()[0]).getAddress());
+        String cuerpo = contenido(m);
+        assertTrue(cuerpo.contains("ana.perez"));
+        assertTrue(cuerpo.contains("Ana Perez"));
+        assertTrue(cuerpo.contains("falsos"));
+    }
+
+    @Test
+    void elAvisoDeSuspensionNoSeEnviaConElCorreoApagado() {
+        assertFalse(servicio(false).enviarAvisoSuspension("admin@quito.ec", "Admin", "ana", "Ana", 3));
+        verifyNoInteractions(sender);
+    }
+
+    @Test
+    void elCodigoDeVerificacionSeEnvia() throws Exception {
+        conServidor();
+
+        boolean enviado = servicio(true).enviarCodigoVerificacion("ana@quito.ec", "Ana", "482915", 10);
+
+        assertTrue(enviado);
+        String cuerpo = contenido(enviado());
+        assertTrue(cuerpo.contains("482915"));
+        assertTrue(cuerpo.contains("10 minutos"));
+    }
+
+    @Test
     void siElServidorSmtpFallaNoSeLanzaLaExcepcion() {
         conServidor();
         doThrow(new MailSendException("smtp caido")).when(sender).send(any(MimeMessage.class));

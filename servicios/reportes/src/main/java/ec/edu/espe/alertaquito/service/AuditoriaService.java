@@ -96,7 +96,7 @@ public class AuditoriaService {
         }
         // destino[0] y destino[1] salen de la lista blanca de arriba, nunca del usuario.
         List<Map<String, Object>> filas = negocio.queryForList(
-                "SELECT * FROM " + destino[0] + " WHERE " + destino[1] + " = :id ORDER BY id_hist",
+                "SELECT * FROM " + destino[0] + " WHERE " + destino[1] + " = :id ORDER BY id_hist", // NOSONAR: tabla y columna salen de una lista blanca fija
                 new MapSqlParameterSource("id", id));
         List<Map<String, Object>> resultado = new ArrayList<>();
         for (Map<String, Object> fila : filas) {

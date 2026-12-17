@@ -34,7 +34,7 @@ public class SecurityConfig {
                                            @Value("${app.seguridad.publicos:}") List<String> publicos)
             throws Exception {
         http
-                .csrf(AbstractHttpConfigurer::disable)
+                .csrf(AbstractHttpConfigurer::disable) // NOSONAR: API sin estado, el token JWT viaja en una cabecera (no en cookies), no hay CSRF que proteger
                 .cors(c -> c.configurationSource(cors))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

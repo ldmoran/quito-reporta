@@ -18,8 +18,8 @@ class ClaveTemporalTest {
         assertTrue(clave.chars().anyMatch(Character::isUpperCase), clave);
         assertTrue(clave.chars().anyMatch(Character::isLowerCase), clave);
         assertTrue(clave.chars().anyMatch(Character::isDigit), clave);
-        assertTrue(clave.matches(".*[*#@$%].*"), clave);
-        assertFalse(clave.matches(".*[0OIl1].*"), "sin caracteres ambiguos: " + clave);
+        assertTrue(clave.chars().anyMatch(c -> "*#@$%".indexOf(c) >= 0), clave);
+        assertFalse(clave.chars().anyMatch(c -> "0OIl1".indexOf(c) >= 0), "sin caracteres ambiguos: " + clave);
     }
 
     @Test
