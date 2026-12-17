@@ -42,6 +42,9 @@
 #       # El MISMO valor en los tres servicios Java: identidad firma el token, los otros solo lo verifican.
 #       - key: JWT_SECRETO
 #         sync: false
+#       # Secreto de la API interna identidad <-> reportes (suspension por reportes falsos). El MISMO en ambos.
+#       - key: TOKEN_INTERNO
+#         sync: false
 #       # Secreto del codigo de verificacion de la cuenta (HMAC). Solo identidad.
 #       - key: OTP_PEPPER
 #         generateValue: true
@@ -100,6 +103,9 @@
 #       - key: IDENTIDAD_URL
 #         value: https://alerta-quito-identidad.onrender.com
 #       - key: JWT_SECRETO
+#         sync: false
+#       # Secreto de la API interna identidad <-> reportes (suspension por reportes falsos). El MISMO en ambos.
+#       - key: TOKEN_INTERNO
 #         sync: false
 #       - key: CORS_ORIGENES
 #         value: https://alerta-quito-interfaz.onrender.com
