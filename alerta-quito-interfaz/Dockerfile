@@ -2,9 +2,9 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund --ignore-scripts
 COPY . .
-RUN npx ng build --configuration production
+RUN ./node_modules/.bin/ng build --configuration production
 
 # ---- 2) servir con nginx ----
 FROM nginx:1.27-alpine

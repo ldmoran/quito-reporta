@@ -175,9 +175,9 @@ CREATE TABLE auditoria (
 -- que antes de guardar ejecuta  SELECT set_config('app.usuario', '<login>', true)
 -- (equivale al DBMS_SESSION.SET_IDENTIFIER de Oracle). Si no se puso (ej. un
 -- UPDATE a mano en DBeaver) cae al usuario de la conexion.
-CREATE OR REPLACE FUNCTION fn_usuario_sesion() RETURNS VARCHAR
+CREATE OR REPLACE FUNCTION fn_usuario_sesion() RETURNS VARCHAR(50)
 LANGUAGE sql STABLE AS $$
-    SELECT COALESCE(NULLIF(current_setting('app.usuario', true), ''), current_user)::VARCHAR
+    SELECT COALESCE(NULLIF(current_setting('app.usuario', true), ''), current_user)::VARCHAR(50)
 $$;
 
 -- Bloqueo tras 3 intentos fallidos. Un login correcto pone intentos_fallidos
@@ -204,7 +204,7 @@ FOR EACH ROW EXECUTE FUNCTION fn_usuario_bloqueo();
 CREATE OR REPLACE FUNCTION fn_usuario_audit() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_usuario VARCHAR := fn_usuario_sesion();
+    v_usuario VARCHAR(50) := fn_usuario_sesion();
 BEGIN
     IF TG_OP = 'INSERT' THEN
         INSERT INTO usuario_hist (operacion, usuario_accion, id_usuario, usuario, nombre_completo, correo, estado, bloqueado)
@@ -246,7 +246,7 @@ FOR EACH ROW EXECUTE FUNCTION fn_usuario_audit();
 CREATE OR REPLACE FUNCTION fn_perfil_audit() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_usuario VARCHAR := fn_usuario_sesion();
+    v_usuario VARCHAR(50) := fn_usuario_sesion();
     r         perfil%ROWTYPE;
 BEGIN
     IF TG_OP = 'DELETE' THEN r := OLD; ELSE r := NEW; END IF;

@@ -392,7 +392,7 @@ export class ReporteDetalleComponent implements OnInit, OnDestroy {
         next: (blob) => {
           const url = URL.createObjectURL(blob);
           this.urls.push(url);
-          this.fotos.update((f) => [...f, { id: ev.id, tipo: ev.tipo, url: this.sanitizer.bypassSecurityTrustUrl(url) }]);
+          this.fotos.update((f) => [...f, { id: ev.id, tipo: ev.tipo, url: this.sanitizer.bypassSecurityTrustUrl(url) }]); // NOSONAR: url blob: creada aqui con URL.createObjectURL, no viene de texto del usuario
         },
         error: () => this.fotosFallidas.update((n) => n + 1),
       });

@@ -20,6 +20,8 @@ jobs:
   servicio:
     name: Servicio (Spring Boot) - pruebas unitarias e integracion
     runs-on: ubuntu-latest
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     defaults:
       run:
         working-directory: servicios
@@ -39,6 +41,16 @@ jobs:
       # servicios (identidad, catalogo, reportes) y las bibliotecas que comparten.
       - name: Compilar y probar
         run: mvn -B verify
+      # Analisis estatico en SonarCloud: solo corre si existe el secreto SONAR_TOKEN (no rompe el CI si falta).
+      # Requiere desactivar "Automatic Analysis" del proyecto en SonarCloud (Administration > Analysis Method).
+      - name: Analisis estatico (SonarCloud)
+        if: ${{ env.SONAR_TOKEN != '' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar
+          -Dsonar.projectKey=ldmoran_quito-reporta -Dsonar.organization=ldmoran
+          -Dsonar.host.url=https://sonarcloud.io
       - name: Mostrar el detalle de las pruebas que fallaron
         if: failure()
         run: |
@@ -72,11 +84,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: alerta-quito-interfaz/package-lock.json
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund --ignore-scripts
       - name: Pruebas (Chrome headless)
-        run: npx ng test --watch=false --browsers=ChromeHeadlessCI
+        run: ./node_modules/.bin/ng test --watch=false --browsers=ChromeHeadlessCI
       - name: Build de produccion
-        run: npx ng build --configuration production
+        run: ./node_modules/.bin/ng build --configuration production
 
   asistente:
     name: Asistente (Python) - pruebas

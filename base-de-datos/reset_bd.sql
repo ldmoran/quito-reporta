@@ -221,9 +221,9 @@ CREATE TABLE auditoria (
 
 -- Quien hizo el cambio: la app ejecuta  SELECT set_config('app.usuario', '<login>', true)
 -- antes de guardar. Si no se puso (UPDATE a mano en DBeaver) cae al usuario de conexion.
-CREATE OR REPLACE FUNCTION fn_usuario_sesion() RETURNS VARCHAR
+CREATE OR REPLACE FUNCTION fn_usuario_sesion() RETURNS VARCHAR(50)
 LANGUAGE sql STABLE AS $$
-    SELECT COALESCE(NULLIF(current_setting('app.usuario', true), ''), current_user)::VARCHAR
+    SELECT COALESCE(NULLIF(current_setting('app.usuario', true), ''), current_user)::VARCHAR(50)
 $$;
 
 -- ---------- REPORTE ----------
@@ -363,7 +363,7 @@ FOR EACH ROW EXECUTE FUNCTION fn_evidencia_inmutable();
 CREATE OR REPLACE FUNCTION fn_entidad_audit() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_usuario VARCHAR := fn_usuario_sesion();
+    v_usuario VARCHAR(50) := fn_usuario_sesion();
     r         entidad%ROWTYPE;
     v_desc    VARCHAR;
 BEGIN
@@ -387,7 +387,7 @@ FOR EACH ROW EXECUTE FUNCTION fn_entidad_audit();
 CREATE OR REPLACE FUNCTION fn_tipo_incidente_audit() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_usuario VARCHAR := fn_usuario_sesion();
+    v_usuario VARCHAR(50) := fn_usuario_sesion();
     r         tipo_incidente%ROWTYPE;
     v_desc    VARCHAR;
 BEGIN
@@ -411,7 +411,7 @@ FOR EACH ROW EXECUTE FUNCTION fn_tipo_incidente_audit();
 CREATE OR REPLACE FUNCTION fn_funcionario_audit() RETURNS TRIGGER
 LANGUAGE plpgsql AS $$
 DECLARE
-    v_usuario VARCHAR := fn_usuario_sesion();
+    v_usuario VARCHAR(50) := fn_usuario_sesion();
     r         funcionario%ROWTYPE;
     v_desc    VARCHAR;
 BEGIN
