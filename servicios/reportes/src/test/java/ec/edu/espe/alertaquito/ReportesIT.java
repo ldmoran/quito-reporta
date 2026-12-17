@@ -82,7 +82,7 @@ class ReportesIT {
             } else if (ruta.equals("/api/interno/auditoria")) {
                 ULTIMA_AUDITORIA.set(ex.getRequestURI().getRawQuery());
                 cuerpo = "[{\"origen\":\"SEGURIDAD\",\"id\":1,\"tabla\":\"USUARIO\",\"idRegistro\":\"9\",\"accion\":\"UPDATE\","
-                        + "\"usuario\":\"admin\",\"fecha\":\"2026-12-01T10:00:00\",\"descripcion\":\"Datos personales actualizados\"}]";
+                        + "\"usuario\":\"admin\",\"fecha\":\"2099-01-01T10:00:00\",\"descripcion\":\"Datos personales actualizados\"}]";
             } else if (ruta.equals("/api/interno/suspensiones")) {
                 codigo = 204;
                 SUSPENSIONES.add(ex.getRequestHeaders().getFirst("X-Servicio-Token") + " " + new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
