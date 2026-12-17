@@ -24,3 +24,7 @@ Thumbs.db
 *.env
 .env*
 !.env.example
+
+# Archivos temporales del escaner de Sonar
+.sonar/
+.scannerwork/
